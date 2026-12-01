@@ -96,6 +96,7 @@ internal sealed class GatewayController
     private readonly ISessionLock _lifecycleLock;
     private readonly Action<string> _log;
     private readonly TimeProvider _clock;
+    private readonly Func<SessionRecord, CancellationToken, Task> _requireNoPendingActivation;
 
     public GatewayController(
         SessionCoordinator sessions,
@@ -106,6 +107,7 @@ internal sealed class GatewayController
         Func<SessionRecord> requireSetup,
         ISessionLock lifecycleLock,
         Action<SessionRecord> stageHelper,
+        Func<SessionRecord, CancellationToken, Task> requireNoPendingActivation,
         TimeProvider? clock = null)
     {
         ArgumentNullException.ThrowIfNull(sessions);
@@ -114,6 +116,7 @@ internal sealed class GatewayController
         ArgumentNullException.ThrowIfNull(startRequestFactory);
         ArgumentNullException.ThrowIfNull(log);
         ArgumentNullException.ThrowIfNull(stageHelper);
+        ArgumentNullException.ThrowIfNull(requireNoPendingActivation);
 
         _sessions = sessions;
         _client = client;
@@ -124,6 +127,7 @@ internal sealed class GatewayController
         _lifecycleLock = lifecycleLock;
         _log = log;
         _clock = clock ?? TimeProvider.System;
+        _requireNoPendingActivation = requireNoPendingActivation;
     }
 
     /// <summary>
@@ -302,28 +306,50 @@ internal sealed class GatewayController
                 "to recover the owned session.");
         }
 
-        Report(progress, GatewayStartStage.PreparingSession, "Preparing the isolated session.");
+        SessionRecord session = await PrepareSessionUnderLockAsync(progress, cancellationToken)
+            .ConfigureAwait(false);
+        return await StartPreparedUnderLockAsync(
+            session, existing.Record, helperPath, cancellationToken, progress,
+            autostartDisabledOverride, attemptId).ConfigureAwait(false);
+    }
+
+    private async Task<SessionRecord> PrepareSessionUnderLockAsync(
+        IProgress<GatewayStartProgress>? progress,
+        CancellationToken cancellationToken)
+    {
+        progress?.Report(GatewayStartProgress.Initial);
         SessionRecord session = await _sessions
             .StartRecordedAsync(cancellationToken)
             .ConfigureAwait(false);
 
-        // Package updates select a new helper version. Refresh only on this
-        // explicit start path, under the lifecycle lock and before inspecting
-        // a retained gateway. Status must not stage files or repair setup.
+        // Package updates select a new helper version. Prepare it before
+        // inspecting a retained gateway; status must never stage files.
         _stageHelper(session);
+        return session;
+    }
 
-        if (existing.Record is not null)
+    private async Task<GatewayStartResult> StartPreparedUnderLockAsync(
+        SessionRecord session,
+        GatewayRecord? existing,
+        string helperPath,
+        CancellationToken cancellationToken,
+        IProgress<GatewayStartProgress>? progress,
+        bool? autostartDisabledOverride = null,
+        string? attemptId = null,
+        GatewayStartRequest? preparedRequest = null)
+    {
+        if (existing is not null)
         {
             SessionInspectResult inspection = await InspectAsync(
                 session,
-                existing.Record,
+                existing,
                 helperPath,
                 cancellationToken).ConfigureAwait(false);
 
-            GatewayStatusReport retained = Describe(existing.Record, inspection);
+            GatewayStatusReport retained = Describe(existing, inspection);
             if (retained.State is GatewayState.Running or GatewayState.Starting ||
-                (existing.Record.LaunchPending && retained.State != GatewayState.Stopped) ||
-                (existing.Record.AttemptId == attemptId && attemptId is not null))
+                (existing.LaunchPending && retained.State != GatewayState.Stopped) ||
+                (existing.AttemptId == attemptId && attemptId is not null))
             {
                 _log($"Adopting the recorded gateway launch: {retained.State}.");
                 Report(
@@ -353,7 +379,7 @@ internal sealed class GatewayController
                     "`clawctl gateway-service stop` before starting another.");
             }
 
-            if (existing.Record.LaunchPending)
+            if (existing.LaunchPending)
             {
                 // The guest established that the pending process either exited
                 // or its identifier was reused, so removing this intent cannot
@@ -362,13 +388,9 @@ internal sealed class GatewayController
             }
             _log("The recorded gateway is no longer running; starting a new one.");
         }
-        else if (existing.Fault != GatewayStateFault.Missing)
-        {
-            throw new SessionException(
-                $"The gateway record could not be used: {existing.Detail}");
-        }
 
-        GatewayStartRequest request = await _startRequestFactory(cancellationToken).ConfigureAwait(false);
+        GatewayStartRequest request = preparedRequest ??
+            await _startRequestFactory(cancellationToken).ConfigureAwait(false);
         request = request with { AttemptId = attemptId ?? request.AttemptId };
         var pending = new GatewayRecord
         {
@@ -379,7 +401,7 @@ internal sealed class GatewayController
             Port = request.Port,
             ProcessStartTimeUtc = _clock.GetUtcNow(),
             StartedUtc = _clock.GetUtcNow(),
-            AutostartDisabled = autostartDisabledOverride ?? existing.Record?.AutostartDisabled ?? false
+            AutostartDisabled = autostartDisabledOverride ?? existing?.AutostartDisabled ?? false
         };
         _store.Write(pending);
         Report(progress, GatewayStartStage.Launching, "Launching the gateway.");
@@ -413,7 +435,7 @@ internal sealed class GatewayController
             // An explicit earlier choice to disable logon recovery survives a
             // restart, so a later manual start does not quietly re-enable it.
             AutostartDisabled =
-                autostartDisabledOverride ?? existing.Record?.AutostartDisabled ?? false
+                autostartDisabledOverride ?? existing?.AutostartDisabled ?? false
         };
 
         _store.Write(record);
@@ -474,22 +496,35 @@ internal sealed class GatewayController
         IProgress<GatewayStartProgress>? progress = null)
     {
         using ISessionLockHandle handle = AcquireLock();
-        Report(progress, GatewayStartStage.Stopping, "Stopping the gateway.");
         bool autostartDisabled = _store.Read().Record?.AutostartDisabled ?? false;
+        (SessionRecord Session, GatewayStartRequest Request)? replacement = null;
         GatewayStopResult stopped = await StopUnderLockAsync(
             helperPath,
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken,
+            beforeInspection: PrepareReplacementAsync).ConfigureAwait(false);
         if (!stopped.Succeeded)
         {
             return new GatewayRestartResult(stopped, Start: null);
         }
 
-        GatewayStartResult started = await StartUnderLockAsync(
-            helperPath,
-            cancellationToken,
-            progress,
-            autostartDisabled).ConfigureAwait(false);
+        GatewayStartResult started = replacement is { } prepared
+            ? await StartPreparedUnderLockAsync(
+                prepared.Session, existing: null, helperPath, cancellationToken, progress,
+                autostartDisabled, preparedRequest: prepared.Request).ConfigureAwait(false)
+            : await StartUnderLockAsync(
+                helperPath, cancellationToken, progress, autostartDisabled).ConfigureAwait(false);
         return new GatewayRestartResult(stopped, started);
+
+        async Task PrepareReplacementAsync()
+        {
+            _ = _requireSetup();
+            SessionRecord session = await PrepareSessionUnderLockAsync(progress, cancellationToken)
+                .ConfigureAwait(false);
+            GatewayStartRequest request = await _startRequestFactory(cancellationToken).ConfigureAwait(false);
+            await _requireNoPendingActivation(session, cancellationToken).ConfigureAwait(false);
+            replacement = (session, request);
+            Report(progress, GatewayStartStage.Stopping, "Stopping the gateway.");
+        }
     }
 
     /// <summary>
@@ -607,7 +642,8 @@ internal sealed class GatewayController
         CancellationToken cancellationToken,
         bool clearRecord = true,
         bool allowUnconfirmedLaunch = false,
-        bool allowUnavailableInspection = false)
+        bool allowUnavailableInspection = false,
+        Func<Task>? beforeInspection = null)
     {
         GatewayStateResult state = _store.Read();
         if (state.Record is { LaunchPending: true, AttemptId: null } ||
@@ -651,6 +687,11 @@ internal sealed class GatewayController
         {
             return new GatewayStopResult(false,
                 "The gateway record belongs to a different session.", Succeeded: false);
+        }
+
+        if (beforeInspection is not null)
+        {
+            await beforeInspection().ConfigureAwait(false);
         }
 
         SessionInspectResult inspection = await InspectAsync(
