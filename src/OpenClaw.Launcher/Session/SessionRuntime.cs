@@ -113,10 +113,14 @@ internal sealed class SessionRuntime
         string archive = options.RequirePackagedNodeArchivePath();
         SetupRecord setup = SetupState.Read(ApplicationId).Record
             ?? throw new SessionException("The setup record changed before package artifacts could be prepared.");
+        if (string.IsNullOrWhiteSpace(setup.AgentNodePath) || string.IsNullOrWhiteSpace(setup.AgentNodeArchive))
+        {
+            throw new SessionException("The isolated session runtime record is incomplete. Run `clawctl setup` again.");
+        }
+
         string helper = StageHelper(record);
         if (string.Equals(setup.PreparedApplicationDirectory, application, StringComparison.OrdinalIgnoreCase) &&
-            string.Equals(setup.AgentNodeArchive, Path.GetFileName(archive), StringComparison.Ordinal) &&
-            !string.IsNullOrWhiteSpace(setup.AgentNodePath))
+            string.Equals(setup.AgentNodeArchive, Path.GetFileName(archive), StringComparison.Ordinal))
         {
             return;
         }

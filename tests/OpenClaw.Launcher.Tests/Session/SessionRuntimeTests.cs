@@ -227,6 +227,68 @@ public sealed class SessionRuntimeTests : IDisposable
     }
 
     [Theory]
+    [InlineData(true, null)]
+    [InlineData(true, " ")]
+    [InlineData(false, null)]
+    [InlineData(false, " ")]
+    public async Task ArtifactPreparationNeverRepairsIncompleteRuntimeRecords(bool missingPath, string? value)
+    {
+        string package = Path.Combine(_root, "package");
+        string workspace = Path.Combine(_root, "workspace");
+        Directory.CreateDirectory(workspace);
+        string helper = SessionRuntime.ResolveHelperPath(package);
+        Directory.CreateDirectory(Path.GetDirectoryName(helper)!);
+        File.WriteAllText(helper, "fixture helper");
+        string application = Path.Combine(package, "app");
+        Directory.CreateDirectory(application);
+        File.WriteAllText(Path.Combine(application, "openclaw.mjs"), "// fixture");
+        string archive = Path.Combine(package,
+            $"node-v24.20.0-win-{MxcRuntimeLocator.CurrentArchitectureName()}.zip");
+        File.WriteAllText(archive, "fixture archive");
+        var backend = new FakeMxcSessionClient
+        {
+            Metadata = new MxcProvisionMetadata("agent", "S-1-5-21-1", workspace)
+        };
+        SessionRuntime host = SessionRuntime.Create(
+            HostPaths.ForRoot(Path.Combine(_root, "state"), "OpenClaw.Gateway_abc123"),
+            () => throw new InvalidOperationException("not reached"), package, _ => { }, backend);
+        SessionRecord session = await host.Coordinator.EnsureStartedAsync(CancellationToken.None);
+        host.CompleteSetup(session, new SessionRuntimeInstallResult
+        {
+            ExecutablePath = @"C:\agent\node.exe",
+            Version = "24.20.0",
+            ArchiveName = Path.GetFileName(archive)
+        }, startupEnabled: false, application);
+        SetupRecord complete = host.SetupState.Read(host.ApplicationId).Record!;
+        host.SetupState.Write(missingPath
+            ? complete with { AgentNodePath = value }
+            : complete with { AgentNodeArchive = value });
+        string before = File.ReadAllText(host.Paths.SetupStatePath);
+        backend.ExecuteBehavior = _ =>
+        {
+            string requestPath = Assert.Single(Directory.GetFiles(workspace, "runtime-*.json"));
+            SessionRuntimeInstallRequest request = SessionRuntimeProtocol.ReadRequest(File.ReadAllText(requestPath));
+            File.WriteAllText(SessionLaunchProtocol.ResultPathFor(requestPath),
+                SessionRuntimeProtocol.SerializeResult(new SessionRuntimeInstallResult
+                {
+                    RequestId = request.RequestId,
+                    ExecutablePath = @"C:\agent\node.exe",
+                    Version = "24.20.0",
+                    ArchiveName = Path.GetFileName(archive)
+                }));
+            return Task.FromResult(new MxcExecutionResult(0, "", ""));
+        };
+
+        Exception? failure = await Record.ExceptionAsync(() => host.StartForExecutionAsync(
+            new HostOptions(application, archive, ["--version"]), CancellationToken.None));
+
+        Assert.Equal(before, File.ReadAllText(host.Paths.SetupStatePath));
+        Assert.Contains("clawctl setup", Assert.IsType<SessionException>(failure).Message, StringComparison.Ordinal);
+        Assert.False(File.Exists(SessionHelperStager.ResolveStagedPath(workspace)));
+        Assert.DoesNotContain(backend.Calls, call => call.StartsWith("execute:", StringComparison.Ordinal));
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task ArtifactPreparationNeverRepairsDegradedSetup(bool tearingDown)
