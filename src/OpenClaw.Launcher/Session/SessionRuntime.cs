@@ -74,13 +74,17 @@ internal sealed class SessionRuntime
         LifecycleLock.TryAcquire(SessionCoordinator.DefaultLockTimeout)
             ?? throw new SessionBusyException(SessionCoordinator.DefaultLockTimeout);
 
-    public async Task<SessionRecord> StartForExecutionAsync(CancellationToken cancellationToken)
+    public async Task<SessionRecord> StartForExecutionAsync(
+        HostOptions options,
+        CancellationToken cancellationToken)
     {
         using ISessionLockHandle handle = AcquireLifecycleLock();
         RequireSetup();
         try
         {
-            return await Coordinator.StartRecordedAsync(cancellationToken).ConfigureAwait(false);
+            SessionRecord record = await Coordinator.StartRecordedAsync(cancellationToken).ConfigureAwait(false);
+            await PrepareArtifactsUnderLockAsync(record, options, cancellationToken).ConfigureAwait(false);
+            return record;
         }
         catch (MxcException exception) when (exception.Code == MxcErrorCode.RuntimeUnavailable)
         {
@@ -91,6 +95,44 @@ internal sealed class SessionRuntime
 
             throw new SessionCapabilityUnavailableException(exception.Message, exception);
         }
+    }
+
+    internal async Task PrepareArtifactsUnderLockAsync(
+        SessionRecord record,
+        HostOptions options,
+        CancellationToken cancellationToken)
+    {
+        SessionRecord configured = RequireSetup();
+        if (!string.Equals(record.SandboxId, configured.SandboxId, StringComparison.Ordinal) ||
+            !string.Equals(record.Generation, configured.Generation, StringComparison.Ordinal))
+        {
+            throw new SessionException("The session changed before package artifacts could be prepared.");
+        }
+
+        string application = options.RequirePackagedApplicationDirectory();
+        string archive = options.RequirePackagedNodeArchivePath();
+        SetupRecord setup = SetupState.Read(ApplicationId).Record
+            ?? throw new SessionException("The setup record changed before package artifacts could be prepared.");
+        string helper = StageHelper(record);
+        if (string.Equals(setup.PreparedApplicationDirectory, application, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(setup.AgentNodeArchive, Path.GetFileName(archive), StringComparison.Ordinal) &&
+            !string.IsNullOrWhiteSpace(setup.AgentNodePath))
+        {
+            return;
+        }
+
+        // Only package-owned artifacts change. In particular, an update must
+        // not run setup, replace the provision, or re-enable disabled startup.
+        SessionRuntimeInstallResult installed = await Executor.InstallRuntimeAsync(
+            record, helper, archive, application, cancellationToken).ConfigureAwait(false);
+        SetupState.Write(setup with
+        {
+            AgentNodePath = installed.ExecutablePath,
+            AgentNodeVersion = installed.Version,
+            AgentNodeArchive = installed.ArchiveName,
+            AgentNativeRoot = installed.NativeRootPath,
+            PreparedApplicationDirectory = application
+        });
     }
 
     private const string AccessDeniedNativeCode = "0x80070005";
@@ -277,7 +319,8 @@ internal sealed class SessionRuntime
     public void CompleteSetup(
         SessionRecord session,
         SessionRuntimeInstallResult runtime,
-        bool startupEnabled)
+        bool startupEnabled,
+        string? applicationDirectory = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(runtime);
@@ -292,7 +335,8 @@ internal sealed class SessionRuntime
             AgentNodePath = runtime.ExecutablePath,
             AgentNodeVersion = runtime.Version,
             AgentNodeArchive = runtime.ArchiveName,
-            AgentNativeRoot = runtime.NativeRootPath
+            AgentNativeRoot = runtime.NativeRootPath,
+            PreparedApplicationDirectory = applicationDirectory
         });
     }
 

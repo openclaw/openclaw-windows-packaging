@@ -44,14 +44,16 @@ internal sealed record GatewayStatusReport(
     string? Detail = null,
     string? SandboxId = null,
     string? AgentUserSid = null,
-    IReadOnlyList<SessionOwnedListener>? OwnedListeners = null);
+    IReadOnlyList<SessionOwnedListener>? OwnedListeners = null,
+    SessionGatewayMaintenance? Maintenance = null);
 
 internal sealed record GatewayStartResult(
     GatewayState State,
     GatewayRecord Record,
     bool AlreadyRunning,
     string Message,
-    bool Created = false);
+    bool Created = false,
+    SessionGatewayMaintenance? Maintenance = null);
 
 internal sealed record GatewayStopResult(
     bool Stopped, string Message, string? Detail = null, bool Succeeded = true,
@@ -93,6 +95,7 @@ internal sealed class GatewayController
     private readonly Func<CancellationToken, Task<GatewayStartRequest>> _startRequestFactory;
     private readonly Func<SessionRecord> _requireSetup;
     private readonly Action<SessionRecord> _stageHelper;
+    private readonly Func<SessionRecord, CancellationToken, Task>? _prepareArtifacts;
     private readonly ISessionLock _lifecycleLock;
     private readonly Action<string> _log;
     private readonly TimeProvider _clock;
@@ -106,7 +109,8 @@ internal sealed class GatewayController
         Func<SessionRecord> requireSetup,
         ISessionLock lifecycleLock,
         Action<SessionRecord> stageHelper,
-        TimeProvider? clock = null)
+        TimeProvider? clock = null,
+        Func<SessionRecord, CancellationToken, Task>? prepareArtifacts = null)
     {
         ArgumentNullException.ThrowIfNull(sessions);
         ArgumentNullException.ThrowIfNull(client);
@@ -124,6 +128,7 @@ internal sealed class GatewayController
         _lifecycleLock = lifecycleLock;
         _log = log;
         _clock = clock ?? TimeProvider.System;
+        _prepareArtifacts = prepareArtifacts;
     }
 
     /// <summary>
@@ -334,7 +339,8 @@ internal sealed class GatewayController
                     retained.State,
                     retained.Record!,
                     AlreadyRunning: retained.State == GatewayState.Running,
-                    retained.Message);
+                    retained.Message,
+                    Maintenance: retained.Maintenance);
             }
 
             if (inspection.Error is not null)
@@ -368,6 +374,10 @@ internal sealed class GatewayController
                 $"The gateway record could not be used: {existing.Detail}");
         }
 
+        if (_prepareArtifacts is not null)
+        {
+            await _prepareArtifacts(session, cancellationToken).ConfigureAwait(false);
+        }
         GatewayStartRequest request = await _startRequestFactory(cancellationToken).ConfigureAwait(false);
         request = request with { AttemptId = attemptId ?? request.AttemptId };
         var pending = new GatewayRecord
@@ -454,7 +464,8 @@ internal sealed class GatewayController
                 GatewayState.Unhealthy => DescribeUnhealthy(record, observed),
                 _ => DescribeExitedDuringStartup(record, observed)
             },
-            Created: true);
+            Created: true,
+            Maintenance: observed.Maintenance);
 
         // Every start path funnels through here: `gateway-service start` and
         // `restart`, and the automatic start after `openclaw`. Logging the
@@ -754,7 +765,8 @@ internal sealed class GatewayController
                 GatewayState.Stopped,
                 record,
                 "The gateway is not running.",
-                DescribeStoppedGateway(record, inspection));
+                DescribeStoppedGateway(record, inspection),
+                Maintenance: inspection.Maintenance);
         }
 
         if (inspection.IsOwnedAndHealthy)

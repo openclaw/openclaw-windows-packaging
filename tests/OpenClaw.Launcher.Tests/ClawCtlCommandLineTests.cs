@@ -9,6 +9,57 @@ namespace OpenClaw.Launcher.Tests;
 public sealed class ClawCtlCommandLineTests
 {
     [Theory]
+    [InlineData("start", true)]
+    [InlineData("status", false)]
+    [InlineData("cancel-start", false)]
+    public async Task RecoveryRoutesAndPassiveStatusReachOnlyTheirOwners(string action, bool restart)
+    {
+        const string id = "1234567890abcdef1234567890abcdef";
+        (string, string, bool)? received = null;
+        bool passive = false;
+        var outputOptions = new ClawCtlOutputOptions();
+        RootCommand root = ClawCtlCommandLine.Create(new ClawCtlHandlers
+        {
+            Setup = (_, _) => throw new InvalidOperationException("setup must not run"),
+            Status = _ => throw new InvalidOperationException("active status must not run"),
+            PassiveStatus = _ => { passive = true; return Task.FromResult(0); },
+            CollectLogs = (_, _) => Task.FromResult(0),
+            Teardown = (_, _) => Task.FromResult(0),
+            PowerShell = (_, _) => Task.FromResult(0),
+            GatewayStart = (_, _) => throw new InvalidOperationException("gateway must not start"),
+            GatewayStatus = _ => Task.FromResult(0),
+            GatewayStop = (_, _) => Task.FromResult(0),
+            GatewayRestart = _ => Task.FromResult(0),
+            GatewayRepair = (_, _) => throw new InvalidOperationException("manual Doctor must not run"),
+            GatewayRecoveryOperation = (value, operationId, requestedRestart, _) =>
+            {
+                received = (value, operationId, requestedRestart);
+                return Task.FromResult(0);
+            }
+        }, outputOptions);
+
+        string restartOption = restart ? " --restart" : "";
+        Assert.Equal(0, await root.Parse(
+            $"gateway-service repair {action} --operation-id {id}{restartOption} --json").InvokeAsync());
+        Assert.Equal((action, id, restart), received);
+        Assert.True(outputOptions.Json);
+        Assert.False(passive);
+        Assert.Equal(0, await root.Parse("status --passive --json").InvokeAsync());
+        Assert.True(passive);
+    }
+
+    [Theory]
+    [InlineData("gateway-service repair start")]
+    [InlineData("gateway-service repair status --operation-id ../other")]
+    [InlineData("gateway-service repair cancel-start --operation-id 00000000000000000000000000000000")]
+    public async Task InvalidRecoveryIdNeverStartsRuntimeWork(string command)
+    {
+        (int exitCode, _, string error) = await RunAsync(command.Split(' '));
+        Assert.Equal(1, exitCode);
+        Assert.Contains("operation-id", error, StringComparison.Ordinal);
+    }
+
+    [Theory]
     [InlineData("gateway-service start --attempt-id not-a-guid")]
     [InlineData("gateway-service stop --if-attempt-id 00000000000000000000000000000000")]
     [InlineData("gateway-service start --attempt-id 1234567890ABCDEF1234567890ABCDEF")]

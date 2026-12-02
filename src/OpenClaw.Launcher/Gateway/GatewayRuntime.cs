@@ -220,7 +220,8 @@ internal sealed partial class GatewayRuntime
                 applicationDirectory,
                 launch.Port)
             {
-                WorkingDirectory = launch.WorkingDirectory
+                WorkingDirectory = launch.WorkingDirectory,
+                CaptureMaintenance = GatewayRecoveryPayload.Read(applicationDirectory).DoctorUpdatePhaseProtocol == 1
             });
         }
 
@@ -239,7 +240,8 @@ internal sealed partial class GatewayRuntime
             session.RequireSetup,
             session.LifecycleLock,
             record => session.StageHelper(record),
-            clock);
+            clock,
+            (record, token) => session.PrepareArtifactsUnderLockAsync(record, options, token));
 
         // The gateway is a long-lived Node.js process that loads the same
         // native addons as a foreground launch, so it needs the same redirect.

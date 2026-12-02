@@ -1,5 +1,6 @@
 using OpenClaw.Launcher.Mxc;
 using OpenClaw.Launcher.Session;
+using OpenClaw.SessionProtocol;
 
 namespace OpenClaw.Launcher.Tests.Session;
 
@@ -144,5 +145,107 @@ public sealed class SessionRuntimeTests : IDisposable
             MxcRuntimeLocator.CurrentArchitectureName(),
             helperPath,
             StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UpdatedPackagePreparesArtifactsWithoutReprovisioningOrChangingStartupIntent(bool failInstall)
+    {
+        string package = Path.Combine(_root, "updated-package");
+        string workspace = Path.Combine(_root, "workspace");
+        Directory.CreateDirectory(workspace);
+        string helper = SessionRuntime.ResolveHelperPath(package);
+        Directory.CreateDirectory(Path.GetDirectoryName(helper)!);
+        File.WriteAllText(helper, "updated helper");
+        string application = Path.Combine(package, "app");
+        Directory.CreateDirectory(application);
+        File.WriteAllText(Path.Combine(application, "openclaw.mjs"), "// fixture");
+        string archive = Path.Combine(package, "node-v24.20.0-win-x64.zip");
+        File.WriteAllText(archive, "fixture archive");
+        var options = new HostOptions(application, archive, []);
+        var backend = new FakeMxcSessionClient
+        {
+            Metadata = new MxcProvisionMetadata("agent", "S-1-5-21-1", workspace)
+        };
+        SessionRuntime host = SessionRuntime.Create(
+            HostPaths.ForRoot(Path.Combine(_root, "state"), "OpenClaw.Gateway_abc123"),
+            () => throw new InvalidOperationException("not reached"), package, _ => { }, backend);
+        SessionRecord session = await host.Coordinator.EnsureStartedAsync(CancellationToken.None);
+        host.CompleteSetup(session, new SessionRuntimeInstallResult
+        {
+            ExecutablePath = @"C:\agent\old-node.exe",
+            Version = "22.0.0",
+            ArchiveName = "node-v22.0.0-win-x64.zip",
+            NativeRootPath = @"C:\agent\old-native"
+        }, startupEnabled: false, @"C:\old-package\app");
+        SetupRecord before = host.SetupState.Read(host.ApplicationId).Record!;
+        backend.ExecuteBehavior = _ =>
+        {
+            Assert.Equal(SetupPhase.Ready, host.SetupState.Read(host.ApplicationId).Record!.Phase);
+            Assert.Equal("updated helper", File.ReadAllText(host.RequireStagedHelper(session)));
+            string requestPath = Assert.Single(Directory.GetFiles(workspace, "runtime-*.json"));
+            SessionRuntimeInstallRequest request = SessionRuntimeProtocol.ReadRequest(File.ReadAllText(requestPath));
+            Assert.Equal(application, request.ApplicationDirectory);
+            Assert.Equal(archive, request.ArchivePath);
+            File.WriteAllText(SessionLaunchProtocol.ResultPathFor(requestPath),
+                SessionRuntimeProtocol.SerializeResult(new SessionRuntimeInstallResult
+                {
+                    RequestId = request.RequestId,
+                    ExecutablePath = @"C:\agent\new-node.exe",
+                    Version = "24.20.0",
+                    ArchiveName = Path.GetFileName(archive),
+                    NativeRootPath = @"C:\agent\new-native",
+                    Error = failInstall ? "fixture extraction failed" : null
+                }));
+            return Task.FromResult(new MxcExecutionResult(0, "", ""));
+        };
+
+        if (failInstall)
+        {
+            await Assert.ThrowsAsync<SessionException>(() => host.StartForExecutionAsync(options, CancellationToken.None));
+            Assert.Equal(before, host.SetupState.Read(host.ApplicationId).Record);
+        }
+        else
+        {
+            SessionRecord started = await host.StartForExecutionAsync(options, CancellationToken.None);
+            Assert.Equal(session.SandboxId, started.SandboxId);
+            Assert.Equal(session.Generation, started.Generation);
+            SetupRecord after = host.SetupState.Read(host.ApplicationId).Record!;
+            Assert.Equal(before.CompletedUtc, after.CompletedUtc);
+            Assert.False(after.StartupEnabled);
+            Assert.Equal(before.SandboxId, after.SandboxId);
+            Assert.Equal(SetupPhase.Ready, after.Phase);
+            Assert.Equal(application, after.PreparedApplicationDirectory);
+            Assert.Equal(@"C:\agent\new-node.exe", host.RequireAgentNodePath(archive));
+            Assert.Equal(@"C:\agent\new-native", host.GetAgentNativeRoot());
+            _ = await host.StartForExecutionAsync(options, CancellationToken.None);
+            Assert.Single(backend.Calls, call => call.StartsWith("execute:", StringComparison.Ordinal));
+        }
+        Assert.Single(backend.Calls, call => call == "provision");
+        Assert.DoesNotContain(backend.Calls, call => call.StartsWith("stop:", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ArtifactPreparationNeverRepairsDegradedSetup(bool tearingDown)
+    {
+        var backend = new FakeMxcSessionClient();
+        SessionRuntime host = SessionRuntime.Create(
+            HostPaths.ForRoot(_root, "OpenClaw.Gateway_abc123"),
+            () => throw new InvalidOperationException("not reached"), _root, _ => { }, backend);
+        host.SetupState.Write(new SetupRecord
+        {
+            ApplicationId = host.ApplicationId,
+            Phase = tearingDown ? SetupPhase.TearingDown : SetupPhase.Preparing
+        });
+        string before = File.ReadAllText(host.Paths.SetupStatePath);
+
+        await Assert.ThrowsAsync<SessionException>(() => host.StartForExecutionAsync(
+            new HostOptions(null, null, []), CancellationToken.None));
+
+        Assert.Empty(backend.Calls);
+        Assert.Equal(before, File.ReadAllText(host.Paths.SetupStatePath));
     }
 }

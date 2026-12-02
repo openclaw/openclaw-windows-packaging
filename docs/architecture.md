@@ -494,6 +494,58 @@ before termination, and never kills a PID selected only by a snapshot.
 
 ## Companion uses the package's isolated session
 
+### Package recovery capability and passive observation
+
+Both active `status --json` and `status --passive --json` advertise
+`integration.gatewayRecovery.version: 1` with separate `repairOperations`,
+`passiveStatus`, and `artifactPreparation` capabilities. The optional
+`doctorUpdatePhaseProtocol: 1` comes only from this bundled application's
+`package.json`; it proves typed receipt support, not safe automatic repair.
+Older or unreadable metadata never triggers an unknown-command probe.
+
+Passive status takes nonblocking lifecycle and journal snapshot locks and reads only
+host records. Its `host.target` identifies the package family, sandbox,
+generation, package version, and application directory. Only a journal with
+that exact target can appear as `host.operation`. A busy lifecycle reports
+`lifecycle-busy` without projecting an operation. `observation: cannot-inspect`
+and recorded run intent never claim current Gateway liveness.
+
+`gateway-service repair start --operation-id <id> [--restart] --json` commits
+a private atomic operation journal before activating a detached package-qualified
+worker. The same ID and parameters reconcile with that journal; conflicting
+parameters fail, and another request for the same in-flight target returns its
+existing ID. Query `repair status` after a timeout or unknown acknowledgement.
+An interrupted worker remains unknown rather than being replayed; a confirmed
+pre-launch failure is terminal. Target changes project expiry. An unfinished
+journal from an earlier target also blocks new requests: preserve its journal
+and collect diagnostics rather than replaying recovery. `repair cancel-start`
+revokes recorded start intent without claiming migration cancellation or rollback.
+Ordinary Gateway Stop is independent of these journals; this recovery route
+cannot restart the Gateway.
+
+The worker prepares package artifacts through the existing session owner,
+then asks a metadata-capable payload for
+`doctor --repair --non-interactive --update-phase --database-migrations-only --plan --json`.
+Without a complete exact-target mutation inventory, it records
+`blocked` / `coverage-unverified`. It performs no backup, Doctor apply,
+configuration/authentication changes, or Gateway restart. The explicit manual
+`repair --yes` path below remains separate. Latest-three verified-backup
+retention and post-success pruning cannot run until a safe planner/apply
+contract exists; no successful automatic migration is claimed.
+
+For metadata-capable launches, the session supervisor captures the machine
+receipt from `gateway run --json` separately from stderr. Exit 78 is terminal,
+not a restart handoff. A validated refusal is exposed by Gateway status/start
+as `gateway.maintenance` containing only version, direction, store kinds and
+versions, and action. Raw upstream diagnostic messages are not part of this
+typed projection. Unsupported or malformed receipts yield no typed facts.
+
+This capability does not implement a resident MSIX servicing hook or prove
+unattended Store shutdown/restart delivery. Existing sign-in recovery is not
+evidence of post-servicing restart.
+
+### Companion session and launch ownership
+
 The Windows Companion app selects the current-user Gateway MSIX by its exact
 package registration and qualified `clawctl.exe` alias. It probes
 `clawctl status --json` for the versioned `isolated-session` integration
