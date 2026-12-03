@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.Json;
 using OpenClaw.SessionProtocol;
 
 namespace OpenClaw.SessionHost;
@@ -118,16 +119,19 @@ internal static class SessionSupervisor
         // Re-exposing a FileStream's handle resets the native file position to
         // its cached position, overwriting earlier child output on a restart.
         var logHandle = log.SafeFileHandle;
+        using FileStream? machineOutput = CreateMachineOutput(request);
         while (true)
         {
             int processId;
             int exitCode;
+            long outputStart = machineOutput?.Length ?? 0;
+            machineOutput?.Position = outputStart;
             // The named outer job stays open through handoff and replacement.
             // Each inner job drains the old generation before any successor.
             using (WindowsKillOnCloseJob generation = WindowsKillOnCloseJob.CreateContained(job))
             {
                 using Process process = generation.StartProcess(
-                    startInfo, input.SafeFileHandle, logHandle, logHandle);
+                    startInfo, input.SafeFileHandle, machineOutput?.SafeFileHandle ?? logHandle, logHandle);
                 processId = process.Id;
                 WriteStatus(
                     writeFile,
@@ -146,7 +150,26 @@ internal static class SessionSupervisor
             }
 
             string detail = $"the application exited with code {exitCode}";
-            if (request.RestartHandoffArguments is not null)
+            SessionGatewayMaintenance? maintenance = null;
+            if (machineOutput is not null && exitCode == 78)
+            {
+                try
+                {
+                    if (machineOutput.Length - outputStart > 128 * 1024)
+                    {
+                        throw new SessionLaunchException("The maintenance receipt exceeded its size limit.");
+                    }
+                    machineOutput.Position = outputStart;
+                    using var reader = new StreamReader(machineOutput, leaveOpen: true);
+                    maintenance = SessionGatewayMaintenanceProtocol.ReadReceipt(reader.ReadToEnd());
+                }
+                catch (Exception exception) when (exception is SessionLaunchException or JsonException or IOException)
+                {
+                    detail += "; typed maintenance receipt unavailable";
+                }
+            }
+            // A maintenance refusal is terminal, not a restart handoff.
+            if (!(request.CaptureGatewayMaintenance && exitCode == 78) && request.RestartHandoffArguments is not null)
             {
                 WriteStatus(writeFile, statusPath, request, "starting",
                     $"{detail}; checking its restart handoff");
@@ -160,17 +183,23 @@ internal static class SessionSupervisor
                 detail += "; " + decision.Detail;
             }
 
-            WriteStatus(writeFile, statusPath, request, SessionSupervisorStatus.ExitedState, detail);
+            WriteStatus(writeFile, statusPath, request, SessionSupervisorStatus.ExitedState, detail, maintenance);
             return exitCode;
         }
     }
+
+    private static FileStream? CreateMachineOutput(SessionLaunchRequest request) =>
+        request.CaptureGatewayMaintenance
+            ? new FileStream(request.LogPath + ".stdout.log", FileMode.Create, FileAccess.ReadWrite, FileShare.Read)
+            : null;
 
     private static void WriteStatus(
         Action<string, string> writeFile,
         string statusPath,
         SessionLaunchRequest request,
         string state,
-        string detail)
+        string detail,
+        SessionGatewayMaintenance? maintenance = null)
     {
         try
         {
@@ -186,7 +215,8 @@ internal static class SessionSupervisor
                     ProcessId = System.Environment.ProcessId,
                     Port = 0,
                     UpdatedAtUtc = DateTimeOffset.UtcNow,
-                    Detail = detail
+                    Detail = detail,
+                    Maintenance = maintenance
                 }));
         }
         catch (Exception exception) when (

@@ -312,6 +312,12 @@ public sealed class DiagnosticsBundleTests : IDisposable
             longLog.ToString(),
             "supervising process 4242",
             firstLaunch.AddHours(1));
+        foreach (string log in Directory.GetFiles(workspace, "*.log"))
+        {
+            string stdout = log + ".stdout.log";
+            await File.WriteAllTextAsync(stdout, "captured gateway stdout");
+            File.SetLastWriteTimeUtc(stdout, File.GetLastWriteTimeUtc(log));
+        }
         string bundlePath = Path.Combine(_root, "bounded.zip");
 
         DiagnosticsBundleResult result = await runtime.CollectLogsAsync(
@@ -326,9 +332,15 @@ public sealed class DiagnosticsBundleTests : IDisposable
             .. archive.Entries
                 .Select(entry => entry.FullName)
                 .Where(name => name.StartsWith("gateway/", StringComparison.Ordinal) &&
-                    name.EndsWith(".log", StringComparison.Ordinal))
+                    name.EndsWith(".log", StringComparison.Ordinal) &&
+                    !name.EndsWith(".stdout.log", StringComparison.Ordinal))
         ];
         Assert.Equal(GatewayRuntime.MaximumGatewayLaunches, logs.Length);
+        foreach (string log in logs)
+        {
+            Assert.NotNull(archive.GetEntry(log + ".stdout.log"));
+            Assert.NotNull(archive.GetEntry(log[..^4] + ".status.json"));
+        }
         Assert.DoesNotContain($"gateway/gateway-{generation}-launch00.log", logs);
         Assert.DoesNotContain($"gateway/gateway-{generation}-launch01.log", logs);
         Assert.Contains("gateway: 2 older launches were not collected; the newest 10 were kept.", result.Notes);

@@ -38,12 +38,16 @@ internal static class SessionHelperStager
         }
 
         operation.EnsureDirectory(destinationDirectory);
+        string temporary = Path.Combine(destinationDirectory, $"{Guid.NewGuid():N}.tmp");
         try
         {
-            operation.Delete(destination);
-            using FileStream input = File.OpenRead(source);
-            using Stream output = operation.CreateNew(destination);
-            input.CopyTo(output);
+            using (FileStream input = File.OpenRead(source))
+            using (Stream output = operation.CreateNew(temporary))
+            {
+                input.CopyTo(output);
+                output.Flush();
+            }
+            File.Move(temporary, destination, overwrite: true);
         }
         catch (Exception exception) when (
             exception is IOException or UnauthorizedAccessException)
@@ -52,6 +56,10 @@ internal static class SessionHelperStager
                 "The packaged session helper could not be staged into the " +
                 $"shared workspace: {exception.Message}",
                 exception);
+        }
+        finally
+        {
+            operation.Delete(temporary);
         }
 
         return destination;

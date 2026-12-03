@@ -35,8 +35,10 @@ public sealed class SessionGatewayClientTests : IDisposable
         Assert.Equal(0, request.ProcessId);
     }
 
-    [Fact]
-    public async Task StartUsesTheSharedWorkspaceRatherThanTheHostWorkingDirectory()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task StartUsesTheSharedWorkspaceRatherThanTheHostWorkingDirectory(bool captureMaintenance)
     {
         string workspace = Path.Combine(_root, "shared");
         string helperPath = Path.Combine(_root, "package", "openclaw-session-host.exe");
@@ -76,11 +78,16 @@ public sealed class SessionGatewayClientTests : IDisposable
                 helperPath,
                 @"C:\agent-node\node.exe",
                 @"C:\Package\app",
-                Port: null),
+                Port: null)
+            {
+                CaptureMaintenance = captureMaintenance
+            },
             CancellationToken.None);
 
         Assert.NotNull(delivered);
         Assert.Equal(workspace, delivered.WorkingDirectory);
+        Assert.Equal(captureMaintenance, delivered.CaptureGatewayMaintenance);
+        Assert.Equal(captureMaintenance, delivered.Arguments!.Contains("--json", StringComparer.Ordinal));
     }
 
     // A failing helper writes its reason into the result but no request id.
@@ -229,7 +236,7 @@ public sealed class SessionGatewayClientTests : IDisposable
                 ArchiveName = Path.GetFileName(archivePath),
                 NativeRootPath = nativeRootPath,
             },
-            startupEnabled: true);
+            startupEnabled: true, applicationDirectory);
         Directory.CreateDirectory(Path.GetDirectoryName(session.HelperPath)!);
         await File.WriteAllTextAsync(session.HelperPath, "current packaged helper").ConfigureAwait(false);
         string stagedHelperPath = SessionHelperStager.ResolveStagedPath(record.WorkspacePath!);

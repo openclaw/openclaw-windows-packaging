@@ -66,6 +66,9 @@ public sealed record SessionInspectRequest
 /// </summary>
 public sealed record SessionInspectResult
 {
+    [JsonPropertyName("maintenance")]
+    public SessionGatewayMaintenance? Maintenance { get; init; }
+
     [JsonPropertyName("schemaVersion")]
     public int SchemaVersion { get; init; } = SessionLaunchProtocol.CurrentSchemaVersion;
 
@@ -163,6 +166,9 @@ public sealed record SessionOwnedListener
 /// </summary>
 public sealed record SessionSupervisorStatus
 {
+    [JsonPropertyName("maintenance")]
+    public SessionGatewayMaintenance? Maintenance { get; init; }
+
     public const string RunningState = "running";
     public const string ExitedState = "exited";
 
@@ -283,15 +289,26 @@ public static class SessionInspectProtocol
         {
             throw new SessionLaunchException("The inspect result has an invalid listener identity.");
         }
+        if (result.Maintenance is { } maintenance)
+        {
+            SessionGatewayMaintenanceProtocol.Validate(maintenance);
+        }
 
         return result;
     }
 
-    public static SessionSupervisorStatus ReadStatus(string json) =>
-        Deserialize(
+    public static SessionSupervisorStatus ReadStatus(string json)
+    {
+        SessionSupervisorStatus status = Deserialize(
             json,
             SessionInspectJsonContext.Default.SessionSupervisorStatus,
             "supervisor status");
+        if (status.Maintenance is { } maintenance)
+        {
+            SessionGatewayMaintenanceProtocol.Validate(maintenance);
+        }
+        return status;
+    }
 
     private static T Deserialize<T>(
         string json,
