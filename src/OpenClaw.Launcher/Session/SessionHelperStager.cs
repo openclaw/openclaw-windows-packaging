@@ -14,6 +14,9 @@ namespace OpenClaw.Launcher.Session;
 internal static class SessionHelperStager
 {
     private const string StagingDirectoryName = ".openclaw-session-host";
+    private const string StagingRecovery =
+        "Run `clawctl setup` to refresh it, or try `clawctl gateway-service restart` " +
+        "if you want to restart the Gateway after an update. Follow any setup or recovery instructions it reports.";
 
     public static string Stage(string packagedHelperPath, string workspacePath)
     {
@@ -37,9 +40,9 @@ internal static class SessionHelperStager
                 $"The staged helper path has no parent directory: {destination}");
         }
 
-        operation.EnsureDirectory(destinationDirectory);
         try
         {
+            operation.EnsureDirectory(destinationDirectory);
             operation.Delete(destination);
             using FileStream input = File.OpenRead(source);
             using Stream output = operation.CreateNew(destination);
@@ -67,20 +70,27 @@ internal static class SessionHelperStager
             using SessionWorkspaceOperation operation = CreateOperation(workspacePath);
             string path = ResolveStagedPath(operation.WorkspacePath);
             using FileStream staged = operation.OpenRead(path);
-            return FilesMatch(source, staged)
-                ? path
-                : throw new SessionException(
-                    "The isolated-session helper does not match this package version. " +
-                    "Run `clawctl setup` again.");
+            if (FilesMatch(source, staged))
+            {
+                return path;
+            }
         }
-        catch (Exception exception) when (
-            exception is FileNotFoundException or SessionException)
+        catch (FileNotFoundException exception)
         {
             throw new SessionException(
                 "The isolated-session helper has not been staged for this " +
-                "package version. Run `clawctl setup` again.",
+                $"package version. {StagingRecovery}",
                 exception);
         }
+        catch (SessionException exception)
+        {
+            throw new SessionException(
+                "The isolated-session helper could not be verified. Run `clawctl setup` again.",
+                exception);
+        }
+
+        throw new SessionException(
+            $"The isolated-session helper does not match this package version. {StagingRecovery}");
     }
 
     internal static string ResolveStagedPath(string workspacePath)

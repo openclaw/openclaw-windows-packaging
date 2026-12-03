@@ -166,7 +166,8 @@ public sealed class GatewayLaunchAttemptTests
             var client = new SessionGatewayClient(backend, _ => { });
             var controller = new GatewayController(sessions, client, store,
                 _ => Task.FromResult(new GatewayStartRequest(helper, @"C:\fixture\node.exe", root, null)),
-                _ => { }, () => session, new AlwaysFreeLock(), _ => { });
+                _ => { }, () => session, new AlwaysFreeLock(), _ => { },
+                (_, _) => Task.CompletedTask);
             string? statusPath = null;
             backend.ExecuteBehavior = _ =>
             {

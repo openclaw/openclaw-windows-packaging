@@ -190,6 +190,7 @@ public sealed class GatewayControllerTests : IDisposable
             () => sessions.GetRecordedStatus().Record ?? throw new SessionException("Run setup."),
             lifecycleLock ?? new AlwaysFreeLock(),
             _ => { },
+            (_, _) => Task.CompletedTask,
             clock);
     }
 

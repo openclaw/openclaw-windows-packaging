@@ -105,6 +105,7 @@ internal sealed class GatewayStartHarness : IDisposable
                 ?? throw new SessionException("Run setup."),
             LifecycleLock,
             _ => { },
+            (_, _) => Task.CompletedTask,
             Clock);
     }
 
