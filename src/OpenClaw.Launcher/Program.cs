@@ -741,21 +741,7 @@ internal static class Program
                 },
                 Setup = RunSetupCommandAsync,
                 PassiveStatus = _ => Task.FromResult(WriteResult(
-                    Gateway.GatewayRecoveryRuntime.ReadPassive(GetSessionRuntime(), options, log))),
-                GatewayRecoveryOperation = async (action, id, restart, token) =>
-                {
-                    Gateway.GatewayRecoveryCoordinator recovery = Gateway.GatewayRecoveryRuntime.Create(
-                        GetSessionRuntime(), options, log);
-                    Gateway.GatewayRecoveryCommandResult result = action switch
-                    {
-                        "start" => recovery.Start(id, restart),
-                        "status" => recovery.Status(id),
-                        "cancel-start" => recovery.CancelStart(id),
-                        "run" => await recovery.RunAsync(id, token).ConfigureAwait(false),
-                        _ => throw new ArgumentOutOfRangeException(nameof(action))
-                    };
-                    return WriteResult(result);
-                },
+                    Gateway.GatewayPassiveInspection.ReadPassive(GetSessionRuntime(), options))),
                 Status = async cancellationToken =>
                 {
                     StatusCommandResult result = await NarrateOperationAsync(
@@ -1137,7 +1123,8 @@ internal static class Program
                                 Launch: result.Record?.AttemptId is string attemptId
                                     ? new Gateway.GatewayLaunchReceipt(attemptId)
                                     : null,
-                                Maintenance: result.Maintenance);
+                                Maintenance: result.Maintenance,
+                                InspectionReason: result.InspectionReason);
                         }).ConfigureAwait(false);
                     return WriteResult(commandResult);
                 },

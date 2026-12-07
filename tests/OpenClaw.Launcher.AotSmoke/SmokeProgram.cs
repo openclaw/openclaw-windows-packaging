@@ -63,7 +63,7 @@ internal static partial class SmokeProgram
             ("setup --help prints command help", SetupHelpPrintsCommandHelpAsync),
             ("gateway-service help includes restart", GatewayServiceHelpIncludesRestartAsync),
             ("gateway repair requires confirmation", GatewayRepairRequiresConfirmationAsync),
-            ("recovery operations and typed maintenance survive NativeAOT", GatewayRecoveryContractsAsync),
+            ("passive status and typed maintenance survive NativeAOT", GatewayRecoveryContractsAsync),
             ("Companion help parses under NativeAOT", CompanionHelpParsesAsync),
             ("Companion failures identify their command", CompanionFailureNamesCommandAsync),
             ("completion --help prints command help", CompletionHelpPrintsCommandHelpAsync),
@@ -177,50 +177,29 @@ internal static partial class SmokeProgram
         using (Fixture fixture = Fixture.CreateWithoutApplication())
         {
             AssertExitCode(0, await fixture.RunAsync(
-                ["gateway-service", "repair", "start", "--help"]).ConfigureAwait(false), fixture);
-            Assert(fixture.Output.ToString().Contains("--operation-id", StringComparison.Ordinal),
-                "The native recovery route lost its required operation identity.");
+                ["status", "--help"]).ConfigureAwait(false), fixture);
+            Assert(fixture.Output.ToString().Contains("--passive", StringComparison.Ordinal),
+                "The native status route lost passive inspection.");
         }
-        string directory = Path.Combine(Path.GetTempPath(), $"clawctl-aot-recovery-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(directory);
-        try
-        {
-            var store = new GatewayRecoveryOperationStore(directory);
-            var operation = new GatewayRecoveryOperation
-            {
-                Id = "1234567890abcdef1234567890abcdef",
-                Target = new("PFN:fixture", "iso:fixture", "generation", "1.0", directory),
-                Outcome = "blocked",
-                Phase = "finished",
-                Reason = "coverage-unverified",
-                UpdatedUtc = DateTimeOffset.UtcNow
-            };
-            store.Write(operation);
-            GatewayRecoveryOperation restored = store.Read(operation.Id)
-                ?? throw new InvalidOperationException("The native operation journal disappeared.");
-            Assert(restored == operation, "The native recovery journal lost its exact target or state.");
-            SessionGatewayMaintenance maintenance = SessionGatewayMaintenanceProtocol.ReadReceipt(
-                """
-                {"ok":false,"error":{"code":"gateway.maintenance_required","maintenance":{
-                "version":1,"direction":"newer","stores":[{"kind":"state","foundVersion":99,"supportedVersion":44}],
-                "action":"upgrade"}}}
-                """);
-            SessionInspectResult inspection = SessionInspectProtocol.ReadResult(
-                SessionInspectProtocol.SerializeResult(new SessionInspectResult { Maintenance = maintenance }));
-            using var output = new StringWriter();
-            ClawCtlJson.WriteResult(output, new GatewayCommandResult(
-                "status", GatewayState.Stopped, "Gateway stopped.", null, 1, Maintenance: inspection.Maintenance),
-                new GatewayRecoveryCapability(1, 1, null));
-            using JsonDocument document = JsonDocument.Parse(output.ToString());
-            Assert(document.RootElement.GetProperty("gateway").GetProperty("maintenance")
-                .GetProperty("action").GetString() == "upgrade", "Native JSON lost typed maintenance.");
-            Assert(document.RootElement.GetProperty("integration").GetProperty("gatewayRecovery")
-                .GetProperty("doctorUpdatePhaseProtocol").GetInt32() == 1, "Native capability projection was lost.");
-        }
-        finally
-        {
-            Directory.Delete(directory, recursive: true);
-        }
+        SessionGatewayMaintenance maintenance = SessionGatewayMaintenanceProtocol.ReadReceipt(
+            """
+            {"ok":false,"error":{"code":"gateway.maintenance_required","maintenance":{
+            "version":1,"direction":"newer","stores":[{"kind":"state","foundVersion":99,"supportedVersion":44}],
+            "action":"upgrade"}}}
+            """);
+        SessionInspectResult inspection = SessionInspectProtocol.ReadResult(
+            SessionInspectProtocol.SerializeResult(new SessionInspectResult { Maintenance = maintenance }));
+        using var output = new StringWriter();
+        ClawCtlJson.WriteResult(output, new GatewayCommandResult(
+            "status", GatewayState.Stopped, "Gateway stopped.", null, 1, Maintenance: inspection.Maintenance),
+            new GatewayRecoveryCapability(1, 1, null));
+        using JsonDocument document = JsonDocument.Parse(output.ToString());
+        Assert(document.RootElement.GetProperty("gateway").GetProperty("maintenance")
+            .GetProperty("action").GetString() == "upgrade", "Native JSON lost typed maintenance.");
+        Assert(document.RootElement.GetProperty("integration").GetProperty("gatewayRecovery")
+            .GetProperty("doctorUpdatePhaseProtocol").GetInt32() == 1, "Native capability projection was lost.");
+        Assert(!document.RootElement.GetProperty("integration").GetProperty("gatewayRecovery")
+            .GetProperty("repairOperations").GetBoolean(), "The native CLI advertised unavailable repair jobs.");
     }
 
     private static Task HelperFailureFallbackWorks()

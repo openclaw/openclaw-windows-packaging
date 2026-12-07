@@ -38,16 +38,12 @@ internal static class SessionHelperStager
         }
 
         operation.EnsureDirectory(destinationDirectory);
-        string temporary = Path.Combine(destinationDirectory, $"{Guid.NewGuid():N}.tmp");
         try
         {
-            using (FileStream input = File.OpenRead(source))
-            using (Stream output = operation.CreateNew(temporary))
-            {
-                input.CopyTo(output);
-                output.Flush();
-            }
-            File.Move(temporary, destination, overwrite: true);
+            operation.Delete(destination);
+            using FileStream input = File.OpenRead(source);
+            using Stream output = operation.CreateNew(destination);
+            input.CopyTo(output);
         }
         catch (Exception exception) when (
             exception is IOException or UnauthorizedAccessException)
@@ -56,10 +52,6 @@ internal static class SessionHelperStager
                 "The packaged session helper could not be staged into the " +
                 $"shared workspace: {exception.Message}",
                 exception);
-        }
-        finally
-        {
-            operation.Delete(temporary);
         }
 
         return destination;
@@ -70,10 +62,11 @@ internal static class SessionHelperStager
         string workspacePath)
     {
         string source = RequirePackagedHelper(packagedHelperPath);
+        string? path = null;
         try
         {
             using SessionWorkspaceOperation operation = CreateOperation(workspacePath);
-            string path = ResolveStagedPath(operation.WorkspacePath);
+            path = ResolveStagedPath(operation.WorkspacePath);
             using FileStream staged = operation.OpenRead(path);
             return FilesMatch(source, staged)
                 ? path
@@ -81,12 +74,17 @@ internal static class SessionHelperStager
                     "The isolated-session helper does not match this package version. " +
                     "Run `clawctl setup` again.");
         }
+        catch (FileNotFoundException exception) when (path is not null &&
+            string.Equals(exception.FileName, path, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new StagedSessionHelperMissingException(StagedSessionHelperMissingException.Description, exception);
+        }
         catch (Exception exception) when (
             exception is FileNotFoundException or SessionException)
         {
             throw new SessionException(
-                "The isolated-session helper has not been staged for this " +
-                "package version. Run `clawctl setup` again.",
+                "The isolated-session helper could not be verified for this package version. " +
+                "Inspect diagnostics before running `clawctl setup` again.",
                 exception);
         }
     }

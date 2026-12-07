@@ -45,7 +45,8 @@ internal sealed record GatewayStatusReport(
     string? SandboxId = null,
     string? AgentUserSid = null,
     IReadOnlyList<SessionOwnedListener>? OwnedListeners = null,
-    SessionGatewayMaintenance? Maintenance = null);
+    SessionGatewayMaintenance? Maintenance = null,
+    string? InspectionReason = null);
 
 internal sealed record GatewayStartResult(
     GatewayState State,
@@ -187,18 +188,32 @@ internal sealed class GatewayController
         }
 
         long inspectionStarted = _clock.GetTimestamp();
-        SessionInspectResult inspection;
+        GatewayStatusReport report;
         try
         {
-            inspection = await InspectAsync(
-                session.Record,
-                state.Record,
-                helperPath,
-                cancellationToken).ConfigureAwait(false);
+            SessionInspectResult inspection = await _client.InspectAsync(
+                session.Record, state.Record, helperPath, cancellationToken).ConfigureAwait(false);
+            report = Describe(state.Record, inspection);
+            if (report.State == GatewayState.Running)
+            {
+                report = report with
+                {
+                    SandboxId = session.Record.SandboxId,
+                    AgentUserSid = session.Record.AgentUserSid,
+                    OwnedListeners = inspection.OwnedListeners
+                };
+            }
+        }
+        catch (Exception exception) when (IsInspectionFailure(exception))
+        {
+            _log($"Gateway inspection failed: {DiagnosticFailure.Describe(exception)}");
+            report = new(GatewayState.Unknown, state.Record, "The gateway's state could not be established.",
+                exception.Message, InspectionReason: exception is StagedSessionHelperMissingException
+                    ? StagedSessionHelperMissingException.Reason : null);
         }
         catch (Exception exception)
         {
-            // InspectAsync reports the failures it can classify as Unknown, so
+            // Inspection failures are reported as Unknown above, so
             // only cancellation and unexpected failures reach here. The type
             // alone is recorded; a message can carry guest detail.
             _log(string.Create(
@@ -207,16 +222,6 @@ internal sealed class GatewayController
             throw;
         }
 
-        GatewayStatusReport report = Describe(state.Record, inspection);
-        if (report.State == GatewayState.Running)
-        {
-            report = report with
-            {
-                SandboxId = session.Record.SandboxId,
-                AgentUserSid = session.Record.AgentUserSid,
-                OwnedListeners = inspection.OwnedListeners
-            };
-        }
         _log(string.Create(
             CultureInfo.InvariantCulture,
             $"Gateway inspection finished in {ElapsedMilliseconds()} ms: {report.State}."));
@@ -738,13 +743,15 @@ internal sealed class GatewayController
                 .ConfigureAwait(false);
         }
 
-        catch (Exception exception) when (
-            exception is SessionException or SessionLaunchException or Mxc.MxcException or IOException or UnauthorizedAccessException)
+        catch (Exception exception) when (IsInspectionFailure(exception))
         {
             _log($"Gateway inspection failed: {DiagnosticFailure.Describe(exception)}");
             return new SessionInspectResult { Error = exception.Message };
         }
     }
+
+    private static bool IsInspectionFailure(Exception exception) =>
+        exception is SessionException or SessionLaunchException or Mxc.MxcException or IOException or UnauthorizedAccessException;
 
     private static GatewayStatusReport Describe(
         GatewayRecord record,

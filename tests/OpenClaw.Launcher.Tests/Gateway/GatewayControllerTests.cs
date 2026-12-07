@@ -495,6 +495,35 @@ public sealed class GatewayControllerTests : IDisposable
         Assert.Equal(GatewayState.Unknown, report.State);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task InspectionFailurePreservesUnknownAndReportsOnlyVerifiedHelperAbsence(bool stagedHelperMissing)
+    {
+        RecordGateway();
+        _client.DuringInspection = () => throw (stagedHelperMissing
+            ? new StagedSessionHelperMissingException()
+            : new SessionException("The launch attempt has no usable supervisor receipt."));
+        GatewayStatusReport report = await CreateController().GetStatusAsync("helper.exe", CancellationToken.None);
+        Assert.Equal(GatewayState.Unknown, report.State);
+        Assert.Equal(stagedHelperMissing ? "staged-helper-missing" : null, report.InspectionReason);
+        using var output = new StringWriter();
+        ClawCtlJson.WriteResult(output, new GatewayCommandResult(
+            "status", report.State, report.Message, report.Detail, 1, InspectionReason: report.InspectionReason));
+        using var json = System.Text.Json.JsonDocument.Parse(output.ToString());
+        Assert.False(json.RootElement.GetProperty("ok").GetBoolean());
+        if (stagedHelperMissing)
+        {
+            var gateway = json.RootElement.GetProperty("gateway");
+            Assert.Equal("unknown", gateway.GetProperty("state").GetString());
+            Assert.Equal("staged-helper-missing", gateway.GetProperty("inspectionReason").GetString());
+        }
+        else
+        {
+            Assert.False(json.RootElement.TryGetProperty("gateway", out _));
+        }
+    }
+
     [Fact]
     public async Task AnUnreadableRecordIsUnknownRatherThanNotStarted()
     {

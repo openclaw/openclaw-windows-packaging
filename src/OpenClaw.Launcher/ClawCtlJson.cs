@@ -24,10 +24,7 @@ internal sealed record ClawCtlJsonDocument(
     ClawCtlJsonCompanion? Companion = null,
     SessionStateTransferResult? StateTransfer = null,
     IReadOnlyList<StateTransfer.StateArchiveEntry>? Archives = null,
-    GatewayPassiveStatus? Host = null,
-    GatewayRecoveryOperation? Operation = null,
-    string? Outcome = null,
-    string? Reason = null);
+    GatewayPassiveStatus? Host = null);
 
 internal sealed record ClawCtlJsonIntegration(string Kind, int Version)
 {
@@ -60,7 +57,8 @@ internal sealed record ClawCtlJsonGateway(
     ClawCtlJsonReadiness? Readiness = null,
     ClawCtlJsonOwnership? Ownership = null,
     GatewayLaunchReceipt? Launch = null,
-    SessionGatewayMaintenance? Maintenance = null);
+    SessionGatewayMaintenance? Maintenance = null,
+    string? InspectionReason = null);
 
 internal sealed record ClawCtlJsonOwnership(
     string SandboxId,
@@ -114,13 +112,6 @@ internal static class ClawCtlJson
                 passive.ExitCode == 0, SchemaVersion, passive.Command,
                 Integration: Integration with { GatewayRecovery = passive.Capability },
                 Host: passive.Host),
-            GatewayRecoveryCommandResult operation => new ClawCtlJsonDocument(
-                operation.ExitCode == 0, SchemaVersion, operation.Command,
-                Operation: operation.Operation,
-                Outcome: operation.Outcome,
-                Reason: operation.Reason,
-                Error: operation.ExitCode == 0 ? null : new ClawCtlJsonError(
-                    operation.Reason ?? "recovery-blocked", operation.Detail ?? "Recovery requires attention.")),
             CollectLogsCommandResult logs => FromCollectLogs(logs),
             TeardownCommandResult teardown => FromTeardown(teardown),
             OpenCommandResult open => FromOpen(open),
@@ -265,7 +256,8 @@ internal static class ClawCtlJson
                 Launch: result.Gateway.Record?.AttemptId is string attemptId
                     ? new GatewayLaunchReceipt(attemptId)
                     : null,
-                Maintenance: result.Gateway.Maintenance),
+                Maintenance: result.Gateway.Maintenance,
+                InspectionReason: result.Gateway.InspectionReason),
             Recovery: new ClawCtlJsonRecovery(DescribeRecovery(result.Recovery.State)),
             Integration: result.RecoveryCapability is null
                 ? null
@@ -334,7 +326,8 @@ internal static class ClawCtlJson
                 Session: result.SessionAvailability is { } failureAvailability
                     ? new ClawCtlJsonSession(DescribeSession(failureAvailability))
                     : null,
-                Gateway: result.Readiness is null && result.StateTransfer is null && result.Launch is null && result.Maintenance is null
+                Gateway: result.Readiness is null && result.StateTransfer is null && result.Launch is null &&
+                    result.Maintenance is null && result.InspectionReason is null
                     ? null
                     : new ClawCtlJsonGateway(
                         DescribeGateway(result.State),
@@ -342,7 +335,8 @@ internal static class ClawCtlJson
                         result.Url,
                         FromReadiness(result.Readiness),
                         Launch: result.Launch,
-                        Maintenance: result.Maintenance),
+                        Maintenance: result.Maintenance,
+                        InspectionReason: result.InspectionReason),
                 Error: new ClawCtlJsonError(
                     result.Launch?.Refusal is not null ? "launch_ownership_refused" : "cli_error",
                     NormalizeMessage(result.StateTransfer?.Error ??

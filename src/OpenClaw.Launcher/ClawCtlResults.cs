@@ -119,7 +119,8 @@ internal sealed record GatewayCommandResult(
     SessionAvailability? SessionAvailability = null,
     SessionStateTransferResult? StateTransfer = null,
     GatewayLaunchReceipt? Launch = null,
-    SessionGatewayMaintenance? Maintenance = null) : IClawCtlResult
+    SessionGatewayMaintenance? Maintenance = null,
+    string? InspectionReason = null) : IClawCtlResult
 {
     public string Command => $"gateway-service {Action}";
 }

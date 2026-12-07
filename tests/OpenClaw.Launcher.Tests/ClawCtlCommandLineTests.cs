@@ -8,14 +8,9 @@ namespace OpenClaw.Launcher.Tests;
 
 public sealed class ClawCtlCommandLineTests
 {
-    [Theory]
-    [InlineData("start", true)]
-    [InlineData("status", false)]
-    [InlineData("cancel-start", false)]
-    public async Task RecoveryRoutesAndPassiveStatusReachOnlyTheirOwners(string action, bool restart)
+    [Fact]
+    public async Task PassiveStatusDoesNotDispatchActiveWork()
     {
-        const string id = "1234567890abcdef1234567890abcdef";
-        (string, string, bool)? received = null;
         bool passive = false;
         var outputOptions = new ClawCtlOutputOptions();
         RootCommand root = ClawCtlCommandLine.Create(new ClawCtlHandlers
@@ -30,33 +25,29 @@ public sealed class ClawCtlCommandLineTests
             GatewayStatus = _ => Task.FromResult(0),
             GatewayStop = (_, _) => Task.FromResult(0),
             GatewayRestart = _ => Task.FromResult(0),
-            GatewayRepair = (_, _) => throw new InvalidOperationException("manual Doctor must not run"),
-            GatewayRecoveryOperation = (value, operationId, requestedRestart, _) =>
-            {
-                received = (value, operationId, requestedRestart);
-                return Task.FromResult(0);
-            }
+            GatewayRepair = (_, _) => throw new InvalidOperationException("manual Doctor must not run")
         }, outputOptions);
 
-        string restartOption = restart ? " --restart" : "";
-        Assert.Equal(0, await root.Parse(
-            $"gateway-service repair {action} --operation-id {id}{restartOption} --json").InvokeAsync());
-        Assert.Equal((action, id, restart), received);
-        Assert.True(outputOptions.Json);
-        Assert.False(passive);
         Assert.Equal(0, await root.Parse("status --passive --json").InvokeAsync());
         Assert.True(passive);
+        Assert.True(outputOptions.Json);
+        // Even explicit consent to the legacy manual action cannot enable a job verb.
+        foreach (string verb in new[] { "start", "status", "cancel-start", "run" })
+        {
+            Assert.NotEmpty(root.Parse($"gateway-service repair {verb} --yes").Errors);
+        }
     }
 
     [Theory]
-    [InlineData("gateway-service repair start")]
-    [InlineData("gateway-service repair status --operation-id ../other")]
-    [InlineData("gateway-service repair cancel-start --operation-id 00000000000000000000000000000000")]
-    public async Task InvalidRecoveryIdNeverStartsRuntimeWork(string command)
+    [InlineData("start")]
+    [InlineData("status")]
+    [InlineData("cancel-start")]
+    [InlineData("run")]
+    public async Task RepairJobSubcommandsAreNotAccepted(string action)
     {
-        (int exitCode, _, string error) = await RunAsync(command.Split(' '));
+        (int exitCode, _, string error) = await RunAsync(["gateway-service", "repair", action, "--operation-id", "1234567890abcdef1234567890abcdef"]);
         Assert.Equal(1, exitCode);
-        Assert.Contains("operation-id", error, StringComparison.Ordinal);
+        Assert.Contains(action, error, StringComparison.Ordinal);
     }
 
     [Theory]

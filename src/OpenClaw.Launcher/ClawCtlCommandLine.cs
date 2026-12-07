@@ -23,7 +23,6 @@ internal sealed record ClawCtlHandlers
     public required Func<string?, CancellationToken, Task<int>> GatewayStop { get; init; }
     public required Func<CancellationToken, Task<int>> GatewayRestart { get; init; }
     public Func<bool, CancellationToken, Task<int>>? GatewayRepair { get; init; }
-    public Func<string, string, bool, CancellationToken, Task<int>>? GatewayRecoveryOperation { get; init; }
     public Func<int, bool, bool, CancellationToken, Task<int>> CompanionPrepare { get; init; } =
         (_, _, _, _) => Task.FromResult(1);
 }
@@ -136,7 +135,7 @@ internal static partial class ClawCtlCommandLine
         Option<bool> statusJson = CreateJsonOption();
         Option<bool> passiveStatus = new("--passive")
         {
-            Description = "Read host records and recovery operations without starting MXC or requiring the session helper."
+            Description = "Read host records without starting MXC or requiring the session helper."
         };
         status.Options.Add(statusJson);
         status.Options.Add(passiveStatus);
@@ -382,41 +381,6 @@ internal static partial class ClawCtlCommandLine
                 parsed.GetValue(repairYes), token);
         });
         gateway.Subcommands.Add(gatewayRepair);
-        foreach (string action in new[] { "start", "status", "cancel-start", "run" })
-        {
-            Command operation = new(action, action switch
-            {
-                "start" => "Accept a durable, capability-gated recovery operation.",
-                "status" => "Read a recovery operation without starting the session.",
-                "cancel-start" => "Revoke pending restart intent; do not cancel or roll back migration.",
-                _ => "Run an already accepted recovery operation."
-            })
-            {
-                Hidden = action == "run"
-            };
-            Option<string?> operationId = CreateAttemptOption("--operation-id", "The immutable recovery id, a lowercase GUID in N format.");
-            operationId.Required = true;
-            Option<bool> restartAfterRepair = new("--restart")
-            {
-                Description = "Request restart only after verified repair and admission."
-            };
-            Option<bool> operationJson = CreateJsonOption();
-            operation.Options.Add(operationId);
-            operation.Options.Add(operationJson);
-            if (action == "start")
-            {
-                operation.Options.Add(restartAfterRepair);
-            }
-            operation.SetAction((parsed, token) =>
-            {
-                outputOptions.Json = IsJsonRequested(parsed, rootJson, gatewayJson, repairJson, operationJson);
-                outputOptions.NoColor = parsed.GetValue(noColor);
-                return (handlers.GatewayRecoveryOperation ??
-                    throw new InvalidOperationException("The recovery operation handler is not registered."))(
-                    action, parsed.GetValue(operationId)!, action == "start" && parsed.GetValue(restartAfterRepair), token);
-            });
-            gatewayRepair.Subcommands.Add(operation);
-        }
         gateway.Subcommands.Add(gatewayStart);
         gateway.Subcommands.Add(gatewayStatus);
         gateway.Subcommands.Add(gatewayStop);
