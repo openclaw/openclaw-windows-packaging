@@ -48,7 +48,7 @@ permissions:
 # No cache-mode override: inherit the caller's explicit service-enforced cap.
 env:
   PACKAGING_ROOT: .
-  NODE_VERSION: 24.22.1
+  NODE_VERSION: 24.22.3
 
 jobs:
   build-package:
