@@ -8,6 +8,8 @@ namespace OpenClaw.Launcher.Tests.Gateway;
 
 public sealed class SessionGatewayClientTests : IDisposable
 {
+    private const int PreviousGatewayPid = 999;
+    private const int ReplacementGatewayPid = 1234;
     private readonly string _root = TestDirectory.Create();
     private readonly FakeMxcSessionClient _backend = new();
 
@@ -201,8 +203,171 @@ public sealed class SessionGatewayClientTests : IDisposable
         await StartGatewayAsync(nativeRootPath: null, packageUpdated: true, recordedGateway);
     }
 
+    [Fact]
+    public async Task RestartAfterUpdateReplacesTheRunningGatewayWithoutRunningSetup()
+    {
+        (GatewayRuntime runtime, SessionRuntime session) = await CreateGatewayAsync();
+        SessionRecord record = session.RequireSetup();
+        string workspace = record.WorkspacePath!;
+        string previousHelper = WritePreviousHelper(workspace);
+        RecordPreviousGateway(session, record, previousHelper);
+        string stagedHelper = SessionHelperStager.ResolveStagedPath(workspace);
+        string setupBefore = File.ReadAllText(runtime.Paths.SetupStatePath);
+        string sessionBefore = File.ReadAllText(runtime.Paths.SessionStatePath);
+        string gatewayBefore = File.ReadAllText(runtime.Paths.GatewayStatePath);
+
+        GatewayStatusReport status = await runtime.Controller.GetStatusAsync(runtime.HelperPath, CancellationToken.None);
+
+        Assert.Equal(GatewayState.Unknown, status.State);
+        Assert.False(File.Exists(stagedHelper));
+        Assert.Equal(gatewayBefore, File.ReadAllText(runtime.Paths.GatewayStatePath));
+        Assert.Empty(_backend.Calls);
+
+        bool oldGatewayRunning = true;
+        _backend.ExecuteBehavior = request =>
+        {
+            Assert.Contains(stagedHelper, request.CommandLine, StringComparison.OrdinalIgnoreCase);
+            Assert.Equal("current packaged helper", File.ReadAllText(stagedHelper));
+            if (TryReportActivation(workspace))
+            {
+                return GuestSuccess();
+            }
+
+            if (FindRequest(workspace, "inspect") is string inspectPath)
+            {
+                SessionInspectRequest inspection = SessionInspectProtocol.ReadRequest(File.ReadAllText(inspectPath));
+                bool running = inspection.ProcessId == PreviousGatewayPid ? oldGatewayRunning : !oldGatewayRunning;
+                if (request.CommandLine.Contains("--stop", StringComparison.Ordinal))
+                {
+                    Assert.Equal(PreviousGatewayPid, inspection.ProcessId);
+                    oldGatewayRunning = running = false;
+                }
+                WriteInspection(inspectPath, inspection.RequestId!, running);
+            }
+            else
+            {
+                Assert.False(oldGatewayRunning);
+                ReportLaunch(FindRequest(workspace, "gateway")!);
+            }
+            return GuestSuccess();
+        };
+
+        GatewayRestartResult result = await runtime.Controller.RestartAsync(runtime.HelperPath, CancellationToken.None);
+
+        Assert.True(result.Stop.Stopped, result.Stop.Detail);
+        Assert.False(oldGatewayRunning);
+        Assert.Equal(GatewayState.Running, result.Start!.State);
+        Assert.Equal(ReplacementGatewayPid, session.GatewayState.Read().Record!.ProcessId);
+        Assert.True(result.Start.Record.AutostartDisabled);
+        Assert.Equal("previous helper", File.ReadAllText(previousHelper));
+        Assert.Equal(setupBefore, File.ReadAllText(runtime.Paths.SetupStatePath));
+        Assert.Equal(sessionBefore, File.ReadAllText(runtime.Paths.SessionStatePath));
+        Assert.DoesNotContain("provision", _backend.Calls);
+        Assert.Contains("clawctl gateway-service restart", status.Detail, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("staging", "could not be staged")]
+    [InlineData("setup", "setup is incomplete")]
+    [InlineData("runtime", "runtime does not match")]
+    [InlineData("activation", "State activation is pending")]
+    public async Task FailedRestartPreparationLeavesTheRecordedGatewayUntouched(string failure, string message)
+    {
+        (GatewayRuntime runtime, SessionRuntime session) = await CreateGatewayAsync();
+        SessionRecord record = session.RequireSetup();
+        string workspace = record.WorkspacePath!;
+        RecordPreviousGateway(session, record, WritePreviousHelper(workspace));
+        switch (failure)
+        {
+            case "staging":
+                File.WriteAllText(Path.GetDirectoryName(SessionHelperStager.ResolveStagedPath(workspace))!,
+                    "A file blocks creation of the versioned helper directory.");
+                break;
+            case "setup":
+                session.SetupState.Write(session.SetupState.Read(session.ApplicationId).Record! with
+                {
+                    Phase = SetupPhase.Preparing
+                });
+                break;
+            case "runtime":
+                session.SetupState.Write(session.SetupState.Read(session.ApplicationId).Record! with
+                {
+                    AgentNodeArchive = "previous-node.zip"
+                });
+                break;
+        }
+        string gatewayBefore = File.ReadAllText(runtime.Paths.GatewayStatePath);
+        _backend.ExecuteBehavior = request =>
+        {
+            Assert.DoesNotContain("--stop", request.CommandLine, StringComparison.Ordinal);
+            Assert.True(TryReportActivation(workspace, pending: true));
+            return GuestSuccess();
+        };
+
+        SessionException error = await Assert.ThrowsAsync<SessionException>(
+            () => runtime.Controller.RestartAsync(runtime.HelperPath, CancellationToken.None));
+
+        Assert.Contains(message, error.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(gatewayBefore, File.ReadAllText(runtime.Paths.GatewayStatePath));
+        Assert.DoesNotContain("provision", _backend.Calls);
+    }
+
     private async Task<(SessionLaunchRequest Delivered, string AgentNodePath, SessionRuntime Session)>
         StartGatewayAsync(string? nativeRootPath, bool packageUpdated = false, bool recordedGateway = false)
+    {
+        (GatewayRuntime runtime, SessionRuntime session) = await CreateGatewayAsync(nativeRootPath).ConfigureAwait(false);
+        SessionRecord record = session.RequireSetup();
+        string workspace = record.WorkspacePath!;
+        string stagedHelperPath = SessionHelperStager.ResolveStagedPath(workspace);
+        string oldHelperPath = WritePreviousHelper(workspace);
+        if (!packageUpdated)
+        {
+            session.StageHelper(record);
+        }
+        if (recordedGateway)
+        {
+            RecordPreviousGateway(session, record, oldHelperPath);
+        }
+        string setupBefore = File.ReadAllText(runtime.Paths.SetupStatePath);
+        string sessionBefore = File.ReadAllText(runtime.Paths.SessionStatePath);
+
+        SessionLaunchRequest? delivered = null;
+        _backend.ExecuteBehavior = _ =>
+        {
+            if (FindRequest(workspace, "inspect") is string inspectPath)
+            {
+                SessionInspectRequest inspection = SessionInspectProtocol.ReadRequest(File.ReadAllText(inspectPath));
+                WriteInspection(inspectPath, inspection.RequestId!, inspection.ProcessId != PreviousGatewayPid);
+            }
+            else
+            {
+                delivered = ReportLaunch(FindRequest(workspace, "gateway")!);
+            }
+            return GuestSuccess();
+        };
+
+        if (packageUpdated)
+        {
+            GatewayStatusReport status = await runtime.Controller.GetStatusAsync(runtime.HelperPath, CancellationToken.None).ConfigureAwait(false);
+            Assert.Equal(recordedGateway ? GatewayState.Unknown : GatewayState.NotStarted, status.State);
+            Assert.False(File.Exists(stagedHelperPath));
+            Assert.Equal(setupBefore, File.ReadAllText(runtime.Paths.SetupStatePath));
+            Assert.Equal(sessionBefore, File.ReadAllText(runtime.Paths.SessionStatePath));
+        }
+        await runtime.Controller.StartAsync(runtime.HelperPath, CancellationToken.None)
+            .ConfigureAwait(false);
+
+        Assert.NotNull(delivered);
+        Assert.Equal("current packaged helper", File.ReadAllText(stagedHelperPath));
+        Assert.Equal("previous helper", File.ReadAllText(oldHelperPath));
+        Assert.Equal(setupBefore, File.ReadAllText(runtime.Paths.SetupStatePath));
+        Assert.Equal(sessionBefore, File.ReadAllText(runtime.Paths.SessionStatePath));
+        Assert.DoesNotContain("provision", _backend.Calls);
+        Assert.Equal(recordedGateway, session.GatewayState.Read().Record!.AutostartDisabled);
+        return (delivered, Path.Combine(_root, "agent-node", "node.exe"), session);
+    }
+
+    private async Task<(GatewayRuntime Runtime, SessionRuntime Session)> CreateGatewayAsync(string? nativeRootPath = null)
     {
         string applicationDirectory = Path.Combine(_root, "app");
         string runtimeDirectory = Path.Combine(_root, "runtime");
@@ -239,89 +404,82 @@ public sealed class SessionGatewayClientTests : IDisposable
             startupEnabled: true, applicationDirectory);
         Directory.CreateDirectory(Path.GetDirectoryName(session.HelperPath)!);
         await File.WriteAllTextAsync(session.HelperPath, "current packaged helper").ConfigureAwait(false);
-        string stagedHelperPath = SessionHelperStager.ResolveStagedPath(record.WorkspacePath!);
-        string oldHelperPath = Path.Combine(record.WorkspacePath!, ".openclaw-session-host", "previous-version", SessionRuntime.HelperFileName);
-        Directory.CreateDirectory(Path.GetDirectoryName(oldHelperPath)!);
-        File.WriteAllText(oldHelperPath, "previous helper");
-        if (!packageUpdated)
-        {
-            session.StageHelper(record);
-        }
-        if (recordedGateway)
-        {
-            session.GatewayState.Write(new GatewayRecord
-            {
-                SandboxId = record.SandboxId,
-                ProcessId = 999,
-                ProcessStartTimeUtc = DateTimeOffset.UnixEpoch,
-                HelperPath = oldHelperPath,
-                AutostartDisabled = true
-            });
-        }
-        string setupBefore = File.ReadAllText(paths.SetupStatePath);
-        string sessionBefore = File.ReadAllText(paths.SessionStatePath);
         _backend.Calls.Clear();
-
-        SessionLaunchRequest? delivered = null;
-        _backend.ExecuteBehavior = _ =>
-        {
-            string? inspectPath = Directory.GetFiles(record.WorkspacePath!, "inspect-*.json")
-                .SingleOrDefault(path => !path.EndsWith(".result.json", StringComparison.Ordinal));
-            if (inspectPath is not null)
-            {
-                SessionInspectRequest inspection = SessionInspectProtocol.ReadRequest(
-                    File.ReadAllText(inspectPath));
-                File.WriteAllText(
-                    SessionLaunchProtocol.ResultPathFor(inspectPath),
-                    SessionInspectProtocol.SerializeResult(new SessionInspectResult
-                    {
-                        RequestId = inspection.RequestId,
-                        ProcessFound = inspection.ProcessId != 999,
-                        StartTimeMatches = inspection.ProcessId != 999,
-                        PortListening = inspection.ProcessId != 999,
-                        ListenerOwned = inspection.ProcessId != 999,
-                    }));
-                return Task.FromResult(new MxcExecutionResult(0, string.Empty, string.Empty));
-            }
-
-            string requestPath = Directory.GetFiles(record.WorkspacePath!, "gateway-*.json")
-                .Single(path => !path.EndsWith(".result.json", StringComparison.Ordinal));
-            delivered = SessionLaunchProtocol.ReadRequest(File.ReadAllText(requestPath));
-            File.WriteAllText(
-                SessionLaunchProtocol.ResultPathFor(requestPath),
-                SessionLaunchProtocol.SerializeResult(new SessionLaunchResult
-                {
-                    RequestId = delivered.RequestId,
-                    Launched = true,
-                    ProcessId = 1234,
-                    ProcessStartTimeUtc = DateTimeOffset.UnixEpoch,
-                }));
-            return Task.FromResult(new MxcExecutionResult(0, string.Empty, string.Empty));
-        };
-
         GatewayRuntime runtime = GatewayRuntime.Create(
             new HostOptions(applicationDirectory, archivePath, []),
             paths,
             session,
             _ => { });
-        if (packageUpdated)
-        {
-            GatewayStatusReport status = await runtime.Controller.GetStatusAsync(runtime.HelperPath, CancellationToken.None).ConfigureAwait(false);
-            Assert.Equal(recordedGateway ? GatewayState.Unknown : GatewayState.NotStarted, status.State);
-            Assert.False(File.Exists(stagedHelperPath));
-            Assert.Equal(setupBefore, File.ReadAllText(paths.SetupStatePath));
-            Assert.Equal(sessionBefore, File.ReadAllText(paths.SessionStatePath));
-        }
-        await runtime.Controller.StartAsync(runtime.HelperPath, CancellationToken.None)
-            .ConfigureAwait(false);
-
-        Assert.NotNull(delivered);
-        Assert.Equal("current packaged helper", File.ReadAllText(stagedHelperPath));
-        Assert.Equal("previous helper", File.ReadAllText(oldHelperPath));
-        Assert.Equal(setupBefore, File.ReadAllText(paths.SetupStatePath));
-        Assert.Equal(sessionBefore, File.ReadAllText(paths.SessionStatePath));
-        Assert.DoesNotContain("provision", _backend.Calls);
-        Assert.Equal(recordedGateway, session.GatewayState.Read().Record!.AutostartDisabled);
-        return (delivered, agentNodePath, session);
+        return (runtime, session);
     }
+
+    private static string WritePreviousHelper(string workspace)
+    {
+        string path = Path.Combine(workspace, ".openclaw-session-host", "previous-version", SessionRuntime.HelperFileName);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, "previous helper");
+        return path;
+    }
+
+    private static void RecordPreviousGateway(SessionRuntime session, SessionRecord record, string helperPath) =>
+        session.GatewayState.Write(new GatewayRecord
+        {
+            SandboxId = record.SandboxId,
+            ProcessId = PreviousGatewayPid,
+            ProcessStartTimeUtc = DateTimeOffset.UnixEpoch,
+            HelperPath = helperPath,
+            AutostartDisabled = true
+        });
+
+    private static string? FindRequest(string workspace, string prefix) =>
+        Directory.EnumerateFiles(workspace, $"{prefix}-*.json")
+            .SingleOrDefault(path => !path.EndsWith(".result.json", StringComparison.Ordinal));
+
+    private static void WriteInspection(string path, string requestId, bool running) =>
+        File.WriteAllText(
+            SessionLaunchProtocol.ResultPathFor(path),
+            SessionInspectProtocol.SerializeResult(new SessionInspectResult
+            {
+                RequestId = requestId,
+                ProcessFound = running,
+                StartTimeMatches = running,
+                PortListening = running,
+                ListenerOwned = running
+            }));
+
+    private static SessionLaunchRequest ReportLaunch(string path)
+    {
+        SessionLaunchRequest request = SessionLaunchProtocol.ReadRequest(File.ReadAllText(path));
+        File.WriteAllText(
+            SessionLaunchProtocol.ResultPathFor(path),
+            SessionLaunchProtocol.SerializeResult(new SessionLaunchResult
+            {
+                RequestId = request.RequestId,
+                Launched = true,
+                ProcessId = ReplacementGatewayPid,
+                ProcessStartTimeUtc = DateTimeOffset.UnixEpoch,
+            }));
+        return request;
+    }
+
+    private static bool TryReportActivation(string workspace, bool pending = false)
+    {
+        if (FindRequest(workspace, "state-transfer") is not string path)
+        {
+            return false;
+        }
+        SessionStateTransferRequest request = SessionStateTransferProtocol.ReadRequest(File.ReadAllText(path));
+        Assert.Equal(SessionStateTransferAction.Inspect, request.Action);
+        File.WriteAllText(
+            SessionLaunchProtocol.ResultPathFor(path),
+            SessionStateTransferProtocol.SerializeResult(new SessionStateTransferResult
+            {
+                RequestId = request.RequestId,
+                Pending = pending
+            }));
+        return true;
+    }
+
+    private static Task<MxcExecutionResult> GuestSuccess() =>
+        Task.FromResult(new MxcExecutionResult(0, string.Empty, string.Empty));
 }

@@ -299,6 +299,13 @@ Use the port reported by status as the observed endpoint. Do not assume the
 upstream default port (18789): an explicit OpenClaw `gateway.port` can differ,
 and multiple unclassified listeners intentionally do not identify an endpoint.
 
+After a package update, status can report that the current isolated-session
+helper has not been staged. If you want to replace the running Gateway, try
+`clawctl gateway-service restart`. It stages the helper before attempting to
+stop the old Gateway; follow any setup or state-recovery instructions it
+reports. `clawctl gateway-service start` also stages the helper, but can keep an
+already-running Gateway.
+
 For `starting`, continue bounded status polling or collect the launch log to
 investigate. Elapsed time alone does not establish a failed or usable Gateway.
 A start that follows a terminated Gateway, such as after a crash or a stop that

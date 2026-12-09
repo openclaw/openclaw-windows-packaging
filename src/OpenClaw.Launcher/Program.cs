@@ -1170,7 +1170,7 @@ internal static class Program
                         .Create(options, runtime.Paths, runtime, log, clock)
                         .Controller;
                     Gateway.GatewayRestartResult result = await NarrateOperationAsync(
-                        Gateway.GatewayStartProgress.StoppingFirst,
+                        Gateway.GatewayStartProgress.RestartInitial,
                         progress => controller.RestartAsync(
                             runtime.HelperPath,
                             cancellationToken,

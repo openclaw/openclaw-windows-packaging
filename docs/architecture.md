@@ -191,10 +191,10 @@ package identity's WindowsApps directory. The shared workspace is visible to
 both identities. This is a required execution bridge, not a caching or startup
 optimization; staging verifies the packaged source and reports a staging
 failure rather than silently substituting another executable. Gateway start
-(including logon recovery) refreshes this versioned helper under the installation
-lifecycle lock before inspecting a retained Gateway process. It reuses the
-configured session without rewriting setup, identity, or profile data. Status
-only requires an already staged helper and never stages one.
+(including logon recovery) and explicit restart refresh this versioned helper
+under the installation lifecycle lock before inspecting a retained Gateway
+process. They reuse the configured session without running setup. Status only
+requires an already staged helper and never stages one.
 
 Runtime installation and log collection report a correlated failure result
 when the operation fails. If that failure result cannot be published, the
@@ -419,10 +419,13 @@ OpenClaw resolve its own configuration and prevents a packaging-side default
 from overriding upstream behavior or sending a user to a port that was never
 observed.
 
-`gateway-service restart` performs the existing stop and start operations
-under one lifecycle lock. A missing or already-exited gateway makes the stop a
-no-op and the start continues. If the gateway cannot be confirmed stopped, the
-operation retains its ownership record and does not launch a replacement.
+`gateway-service restart` performs stop and start under one lifecycle lock.
+Before stopping a recorded Gateway, it requires valid setup and launch inputs,
+stages the current helper, and checks for pending state activation. If any of
+these checks fail, it leaves the Gateway alone. A missing or already-exited
+Gateway makes the stop a no-op and the start continues. If the Gateway cannot
+be confirmed stopped, restart retains its ownership record and does not launch
+a replacement.
 
 Start and restart wait up to 90 seconds for an owned listener. A verified live
 supervisor with no listener can then return successful acceptance with

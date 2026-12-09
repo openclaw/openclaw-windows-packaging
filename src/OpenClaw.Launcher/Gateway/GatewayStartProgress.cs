@@ -36,9 +36,9 @@ internal enum GatewayStartStage
 internal sealed record GatewayStartProgress(GatewayStartStage Stage, string Message)
     : ClawCtlProgress(Message)
 {
-    internal static GatewayStartProgress StoppingFirst { get; } = new(
-        GatewayStartStage.Stopping,
-        "Stopping the gateway.");
+    internal static GatewayStartProgress RestartInitial { get; } = new(
+        GatewayStartStage.PreparingSession,
+        "Preparing to restart the gateway.");
 
     internal static GatewayStartProgress Initial { get; } = new(
         GatewayStartStage.PreparingSession,

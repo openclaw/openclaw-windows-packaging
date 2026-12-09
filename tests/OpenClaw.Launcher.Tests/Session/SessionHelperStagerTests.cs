@@ -86,7 +86,7 @@ public sealed class SessionHelperStagerTests : IDisposable
         SessionException error = Assert.ThrowsAny<SessionException>(() =>
             SessionHelperStager.RequireStaged(source, workspace));
         Assert.Equal(!mismatched, error is StagedSessionHelperMissingException);
-        Assert.Contains(mismatched ? "could not be verified" : "has not been staged", error.Message, StringComparison.Ordinal);
+        Assert.Contains(mismatched ? "does not match this package version" : "has not been staged", error.Message, StringComparison.Ordinal);
         Assert.Equal(mismatched, File.Exists(staged));
     }
 

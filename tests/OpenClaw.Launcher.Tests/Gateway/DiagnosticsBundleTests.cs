@@ -187,7 +187,7 @@ public sealed class DiagnosticsBundleTests : IDisposable
             candidate => candidate.StartsWith(
                 "Agent-side logs could not be collected",
                 StringComparison.Ordinal));
-        Assert.Contains("could not be verified", note, StringComparison.Ordinal);
+        Assert.Contains("helper could not be verified", note, StringComparison.Ordinal);
         Assert.DoesNotContain("has not been staged", note, StringComparison.Ordinal);
         Assert.Contains(
             "---> SessionException: The recorded shared workspace could not be opened safely",
