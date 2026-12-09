@@ -29,6 +29,7 @@ internal sealed partial class StateTransferCoordinator
             _ = runtime.RequireSetup();
             SessionRecord record = await runtime.Coordinator
                 .StartRecordedAsync(cancellationToken).ConfigureAwait(false);
+            await runtime.PrepareArtifactsUnderLockAsync(record, _options, cancellationToken).ConfigureAwait(false);
             using var operation = new SessionWorkspaceOperation(
                 record, runtime.IsCurrentSessionRecord, privateData: true, log: _log);
             if (options.Rollback)

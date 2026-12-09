@@ -63,6 +63,7 @@ internal static partial class SmokeProgram
             ("setup --help prints command help", SetupHelpPrintsCommandHelpAsync),
             ("gateway-service help includes restart", GatewayServiceHelpIncludesRestartAsync),
             ("gateway repair requires confirmation", GatewayRepairRequiresConfirmationAsync),
+            ("passive status and typed maintenance survive NativeAOT", GatewayRecoveryContractsAsync),
             ("Companion help parses under NativeAOT", CompanionHelpParsesAsync),
             ("Companion failures identify their command", CompanionFailureNamesCommandAsync),
             ("completion --help prints command help", CompletionHelpPrintsCommandHelpAsync),
@@ -169,6 +170,36 @@ internal static partial class SmokeProgram
             """, 123);
         Assert(!absent.Restart, "An ordinary exit became a restart under NativeAOT.");
         return Task.CompletedTask;
+    }
+
+    private static async Task GatewayRecoveryContractsAsync()
+    {
+        using (Fixture fixture = Fixture.CreateWithoutApplication())
+        {
+            AssertExitCode(0, await fixture.RunAsync(
+                ["status", "--help"]).ConfigureAwait(false), fixture);
+            Assert(fixture.Output.ToString().Contains("--passive", StringComparison.Ordinal),
+                "The native status route lost passive inspection.");
+        }
+        SessionGatewayMaintenance maintenance = SessionGatewayMaintenanceProtocol.ReadReceipt(
+            """
+            {"ok":false,"error":{"code":"gateway.maintenance_required","maintenance":{
+            "version":1,"direction":"newer","stores":[{"kind":"state","foundVersion":99,"supportedVersion":44}],
+            "action":"upgrade"}}}
+            """);
+        SessionInspectResult inspection = SessionInspectProtocol.ReadResult(
+            SessionInspectProtocol.SerializeResult(new SessionInspectResult { Maintenance = maintenance }));
+        using var output = new StringWriter();
+        ClawCtlJson.WriteResult(output, new GatewayCommandResult(
+            "status", GatewayState.Stopped, "Gateway stopped.", null, 1, Maintenance: inspection.Maintenance),
+            new GatewayRecoveryCapability(1, 1, null));
+        using JsonDocument document = JsonDocument.Parse(output.ToString());
+        Assert(document.RootElement.GetProperty("gateway").GetProperty("maintenance")
+            .GetProperty("action").GetString() == "upgrade", "Native JSON lost typed maintenance.");
+        Assert(document.RootElement.GetProperty("integration").GetProperty("gatewayRecovery")
+            .GetProperty("doctorUpdatePhaseProtocol").GetInt32() == 1, "Native capability projection was lost.");
+        Assert(!document.RootElement.GetProperty("integration").GetProperty("gatewayRecovery")
+            .GetProperty("repairOperations").GetBoolean(), "The native CLI advertised unavailable repair jobs.");
     }
 
     private static Task HelperFailureFallbackWorks()

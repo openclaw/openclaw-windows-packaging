@@ -66,8 +66,11 @@ session mismatches, and stale agent Node.js runtimes remain explicit recovery
 states with their `clawctl setup` or `clawctl teardown` guidance; automatic
 setup never repairs them.
 
-Before launching, the host resolves the bundled Node.js executable previously
-prepared during setup and checks its PE product version and executable
+Before launching, the host prepares this package's helper, Node.js runtime,
+and scanned native dependencies in the existing recorded session when its
+package artifact stamp changes. This does not rerun setup or change startup
+preferences, configuration, or credentials. It then resolves the bundled
+Node.js executable and checks its PE product version and executable
 architecture against the packaged archive without a separate Node.js process.
 The runtime directory is prepended
 to the child's `PATH` so Node.js, npm, and npx subprocesses use the bundled
@@ -156,6 +159,7 @@ it enabled.
 | `clawctl completion --install [--profile <path>]` | Atomically update the selected profile (or the current-user PowerShell profile) with a marked loader that sources completion from the currently installed `clawctl` package whenever a new shell starts. Package updates therefore take effect without rewriting the profile. The trusted upstream script is also cached in host LocalState, and `clawctl pwsh` safely projects it into the current isolated workspace. `--uninstall` removes the marked profile block and invalidates the host cache so later agent shells do not load a stale projection. |
 | `clawctl setup --fresh [--force]` | Remove this installation's owned session and package-local state, then run setup again. Without `--force`, incomplete external cleanup stops before local state is erased. `--force` is valid only with `--fresh`; it preserves an explicit warning when cleanup of owned external resources cannot be confirmed, but still stops if bounded local deletion fails. |
 | `clawctl status` | Report the recorded isolated session, agent account and shared folder, installed Node.js runtime, gateway, sign-in recovery, pending state activation, and file-only config readiness when safe to inspect. It asks the backend to start the recorded provision as its status probe, so it is not a passive diagnostic, but it does not provision a replacement or start the gateway. Use `clawctl gateway-service status` to inspect the gateway alone. |
+| `clawctl status --passive [--json]` | Read package-local session records and recorded Gateway intent without starting MXC or requiring the helper. Reports that live state cannot be inspected; recorded intent is not proof of a running Gateway. |
 | `clawctl backup [<archive>]` | Capture and verify full OpenClaw state inside the recorded agent session, then retain a non-overwriting `.tar.gz` archive. `--dry-run` previews the upstream inventory; `--list` lists retained archives without requiring setup or a live backend. |
 | `clawctl restore [<archive>] [--yes]` | Verify and prepare an archive, retain verified current-state protection, then activate profile-contained data in the current agent. Without a path, select the newest manual/recovery archive. `--dry-run` previews mappings without changing live data; the gateway remains stopped after activation. |
 | `clawctl restore --rollback [--yes]` | Roll back the current agent's recorded interrupted activation. Refuses active writers, changed target ownership, and invalid journals rather than guessing what to delete. |

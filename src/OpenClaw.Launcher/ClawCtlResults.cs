@@ -52,7 +52,8 @@ internal sealed record StatusCommandResult(
     string? NodeVersion,
     AgentConfigReadinessStatus? Readiness = null,
     SessionStateTransferResult? StateTransfer = null,
-    string? UnownedSetupEvidence = null) : IClawCtlResult
+    string? UnownedSetupEvidence = null,
+    GatewayRecoveryCapability? RecoveryCapability = null) : IClawCtlResult
 {
     public string Command => "status";
 
@@ -117,7 +118,9 @@ internal sealed record GatewayCommandResult(
     IReadOnlyList<OpenClaw.SessionProtocol.SessionOwnedListener>? OwnedListeners = null,
     SessionAvailability? SessionAvailability = null,
     SessionStateTransferResult? StateTransfer = null,
-    GatewayLaunchReceipt? Launch = null) : IClawCtlResult
+    GatewayLaunchReceipt? Launch = null,
+    SessionGatewayMaintenance? Maintenance = null,
+    string? InspectionReason = null) : IClawCtlResult
 {
     public string Command => $"gateway-service {Action}";
 }

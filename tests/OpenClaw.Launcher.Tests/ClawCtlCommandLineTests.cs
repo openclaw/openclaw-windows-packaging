@@ -8,6 +8,48 @@ namespace OpenClaw.Launcher.Tests;
 
 public sealed class ClawCtlCommandLineTests
 {
+    [Fact]
+    public async Task PassiveStatusDoesNotDispatchActiveWork()
+    {
+        bool passive = false;
+        var outputOptions = new ClawCtlOutputOptions();
+        RootCommand root = ClawCtlCommandLine.Create(new ClawCtlHandlers
+        {
+            Setup = (_, _) => throw new InvalidOperationException("setup must not run"),
+            Status = _ => throw new InvalidOperationException("active status must not run"),
+            PassiveStatus = _ => { passive = true; return Task.FromResult(0); },
+            CollectLogs = (_, _) => Task.FromResult(0),
+            Teardown = (_, _) => Task.FromResult(0),
+            PowerShell = (_, _) => Task.FromResult(0),
+            GatewayStart = (_, _) => throw new InvalidOperationException("gateway must not start"),
+            GatewayStatus = _ => Task.FromResult(0),
+            GatewayStop = (_, _) => Task.FromResult(0),
+            GatewayRestart = _ => Task.FromResult(0),
+            GatewayRepair = (_, _) => throw new InvalidOperationException("manual Doctor must not run")
+        }, outputOptions);
+
+        Assert.Equal(0, await root.Parse("status --passive --json").InvokeAsync());
+        Assert.True(passive);
+        Assert.True(outputOptions.Json);
+        // Even explicit consent to the legacy manual action cannot enable a job verb.
+        foreach (string verb in new[] { "start", "status", "cancel-start", "run" })
+        {
+            Assert.NotEmpty(root.Parse($"gateway-service repair {verb} --yes").Errors);
+        }
+    }
+
+    [Theory]
+    [InlineData("start")]
+    [InlineData("status")]
+    [InlineData("cancel-start")]
+    [InlineData("run")]
+    public async Task RepairJobSubcommandsAreNotAccepted(string action)
+    {
+        (int exitCode, _, string error) = await RunAsync(["gateway-service", "repair", action, "--operation-id", "1234567890abcdef1234567890abcdef"]);
+        Assert.Equal(1, exitCode);
+        Assert.Contains(action, error, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("gateway-service start --attempt-id not-a-guid")]
     [InlineData("gateway-service stop --if-attempt-id 00000000000000000000000000000000")]

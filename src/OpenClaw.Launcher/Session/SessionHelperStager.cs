@@ -65,21 +65,27 @@ internal static class SessionHelperStager
         string workspacePath)
     {
         string source = RequirePackagedHelper(packagedHelperPath);
+        string? path = null;
         try
         {
             using SessionWorkspaceOperation operation = CreateOperation(workspacePath);
-            string path = ResolveStagedPath(operation.WorkspacePath);
+            path = ResolveStagedPath(operation.WorkspacePath);
             using FileStream staged = operation.OpenRead(path);
             if (FilesMatch(source, staged))
             {
                 return path;
             }
         }
+        catch (FileNotFoundException exception) when (path is not null &&
+            string.Equals(exception.FileName, path, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new StagedSessionHelperMissingException(
+                $"The isolated-session helper has not been staged for this package version. {StagingRecovery}", exception);
+        }
         catch (FileNotFoundException exception)
         {
             throw new SessionException(
-                "The isolated-session helper has not been staged for this " +
-                $"package version. {StagingRecovery}",
+                "The isolated-session helper could not be verified. Inspect package diagnostics.",
                 exception);
         }
         catch (SessionException exception)

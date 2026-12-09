@@ -16,6 +16,9 @@ namespace OpenClaw.SessionProtocol;
 /// </remarks>
 public sealed record SessionLaunchRequest
 {
+    [JsonPropertyName("captureGatewayMaintenance")]
+    public bool CaptureGatewayMaintenance { get; init; }
+
     [JsonPropertyName("schemaVersion")]
     public int SchemaVersion { get; init; } = SessionLaunchProtocol.CurrentSchemaVersion;
 

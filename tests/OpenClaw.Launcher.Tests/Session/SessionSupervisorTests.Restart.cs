@@ -45,7 +45,8 @@ public sealed partial class SessionSupervisorTests
               restartKind: scenario === "update" ? "update-process" : "full-process",
             }));
           }
-          process.exitCode = generation > 1 ? 7 : scenario === "accepted-failure" || scenario === "missing-failure" ? 1 : 0;
+          process.exitCode = generation > 1 ? 7 : scenario === "accepted-exit78" ? 78 :
+            scenario === "accepted-failure" || scenario === "missing-failure" ? 1 : 0;
         } else {
           if (JSON.stringify(args.slice(1, 4)) !== JSON.stringify(["restart-handoff", "consume", "--expected-pid"]) ||
               args.length !== 6 || args[5] !== "--json") throw new Error("Incorrect consume arguments");
@@ -115,12 +116,15 @@ public sealed partial class SessionSupervisorTests
     }
 
     [Theory]
-    [InlineData("accepted")]
-    [InlineData("accepted-failure")]
-    public void MatchingHandoffStartsASuccessorAndItsFailureIsNotRetried(string scenario)
+    [InlineData("accepted", false)]
+    [InlineData("accepted", true)]
+    [InlineData("accepted-failure", false)]
+    [InlineData("accepted-failure", true)]
+    [InlineData("accepted-exit78", false)]
+    public void MatchingHandoffStartsASuccessorAndItsFailureIsNotRetried(string scenario, bool capture)
     {
         var statuses = new List<SessionSupervisorStatus>();
-        int exitCode = Run(GatewayRequest(scenario), statuses.Add);
+        int exitCode = Run(GatewayRequest(scenario) with { CaptureGatewayMaintenance = capture }, statuses.Add);
 
         Assert.Equal(7, exitCode);
         Assert.Equal("2", File.ReadAllText(Path.Combine(_root, "generations.txt")));
@@ -133,7 +137,11 @@ public sealed partial class SessionSupervisorTests
         Assert.Equal(2, statuses.Count(status => status.State == SessionSupervisorStatus.RunningState));
         Assert.Single(statuses.Select(status => (status.RequestId, status.ProcessId, status.ProcessStartTimeUtc)).Distinct());
         Assert.Equal(SessionSupervisorStatus.ExitedState, statuses[^1].State);
-        string log = File.ReadAllText(Path.Combine(_root, "gateway.log"));
+        string log = ReadLog();
+        if (capture)
+        {
+            log += File.ReadAllText(LogPath + ".stdout.log");
+        }
         Assert.Contains("generation 1", log, StringComparison.Ordinal);
         Assert.Contains("generation 2", log, StringComparison.Ordinal);
     }

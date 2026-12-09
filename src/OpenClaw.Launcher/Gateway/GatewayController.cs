@@ -44,14 +44,17 @@ internal sealed record GatewayStatusReport(
     string? Detail = null,
     string? SandboxId = null,
     string? AgentUserSid = null,
-    IReadOnlyList<SessionOwnedListener>? OwnedListeners = null);
+    IReadOnlyList<SessionOwnedListener>? OwnedListeners = null,
+    SessionGatewayMaintenance? Maintenance = null,
+    string? InspectionReason = null);
 
 internal sealed record GatewayStartResult(
     GatewayState State,
     GatewayRecord Record,
     bool AlreadyRunning,
     string Message,
-    bool Created = false);
+    bool Created = false,
+    SessionGatewayMaintenance? Maintenance = null);
 
 internal sealed record GatewayStopResult(
     bool Stopped, string Message, string? Detail = null, bool Succeeded = true,
@@ -93,6 +96,7 @@ internal sealed class GatewayController
     private readonly Func<CancellationToken, Task<GatewayStartRequest>> _startRequestFactory;
     private readonly Func<SessionRecord> _requireSetup;
     private readonly Action<SessionRecord> _stageHelper;
+    private readonly Func<SessionRecord, CancellationToken, Task>? _prepareArtifacts;
     private readonly ISessionLock _lifecycleLock;
     private readonly Action<string> _log;
     private readonly TimeProvider _clock;
@@ -108,7 +112,8 @@ internal sealed class GatewayController
         ISessionLock lifecycleLock,
         Action<SessionRecord> stageHelper,
         Func<SessionRecord, CancellationToken, Task> requireNoPendingActivation,
-        TimeProvider? clock = null)
+        TimeProvider? clock = null,
+        Func<SessionRecord, CancellationToken, Task>? prepareArtifacts = null)
     {
         ArgumentNullException.ThrowIfNull(sessions);
         ArgumentNullException.ThrowIfNull(client);
@@ -127,6 +132,7 @@ internal sealed class GatewayController
         _lifecycleLock = lifecycleLock;
         _log = log;
         _clock = clock ?? TimeProvider.System;
+        _prepareArtifacts = prepareArtifacts;
         _requireNoPendingActivation = requireNoPendingActivation;
     }
 
@@ -186,18 +192,32 @@ internal sealed class GatewayController
         }
 
         long inspectionStarted = _clock.GetTimestamp();
-        SessionInspectResult inspection;
+        GatewayStatusReport report;
         try
         {
-            inspection = await InspectAsync(
-                session.Record,
-                state.Record,
-                helperPath,
-                cancellationToken).ConfigureAwait(false);
+            SessionInspectResult inspection = await _client.InspectAsync(
+                session.Record, state.Record, helperPath, cancellationToken).ConfigureAwait(false);
+            report = Describe(state.Record, inspection);
+            if (report.State == GatewayState.Running)
+            {
+                report = report with
+                {
+                    SandboxId = session.Record.SandboxId,
+                    AgentUserSid = session.Record.AgentUserSid,
+                    OwnedListeners = inspection.OwnedListeners
+                };
+            }
+        }
+        catch (Exception exception) when (IsInspectionFailure(exception))
+        {
+            _log($"Gateway inspection failed: {DiagnosticFailure.Describe(exception)}");
+            report = new(GatewayState.Unknown, state.Record, "The gateway's state could not be established.",
+                exception.Message, InspectionReason: exception is StagedSessionHelperMissingException
+                    ? StagedSessionHelperMissingException.Reason : null);
         }
         catch (Exception exception)
         {
-            // InspectAsync reports the failures it can classify as Unknown, so
+            // Inspection failures are reported as Unknown above, so
             // only cancellation and unexpected failures reach here. The type
             // alone is recorded; a message can carry guest detail.
             _log(string.Create(
@@ -206,16 +226,6 @@ internal sealed class GatewayController
             throw;
         }
 
-        GatewayStatusReport report = Describe(state.Record, inspection);
-        if (report.State == GatewayState.Running)
-        {
-            report = report with
-            {
-                SandboxId = session.Record.SandboxId,
-                AgentUserSid = session.Record.AgentUserSid,
-                OwnedListeners = inspection.OwnedListeners
-            };
-        }
         _log(string.Create(
             CultureInfo.InvariantCulture,
             $"Gateway inspection finished in {ElapsedMilliseconds()} ms: {report.State}."));
@@ -360,7 +370,8 @@ internal sealed class GatewayController
                     retained.State,
                     retained.Record!,
                     AlreadyRunning: retained.State == GatewayState.Running,
-                    retained.Message);
+                    retained.Message,
+                    Maintenance: retained.Maintenance);
             }
 
             if (inspection.Error is not null)
@@ -389,6 +400,10 @@ internal sealed class GatewayController
             _log("The recorded gateway is no longer running; starting a new one.");
         }
 
+        if (preparedRequest is null && _prepareArtifacts is not null)
+        {
+            await _prepareArtifacts(session, cancellationToken).ConfigureAwait(false);
+        }
         GatewayStartRequest request = preparedRequest ??
             await _startRequestFactory(cancellationToken).ConfigureAwait(false);
         request = request with { AttemptId = attemptId ?? request.AttemptId };
@@ -476,7 +491,8 @@ internal sealed class GatewayController
                 GatewayState.Unhealthy => DescribeUnhealthy(record, observed),
                 _ => DescribeExitedDuringStartup(record, observed)
             },
-            Created: true);
+            Created: true,
+            Maintenance: observed.Maintenance);
 
         // Every start path funnels through here: `gateway-service start` and
         // `restart`, and the automatic start after `openclaw`. Logging the
@@ -522,6 +538,13 @@ internal sealed class GatewayController
                 .ConfigureAwait(false);
             GatewayStartRequest request = await _startRequestFactory(cancellationToken).ConfigureAwait(false);
             await _requireNoPendingActivation(session, cancellationToken).ConfigureAwait(false);
+            if (_prepareArtifacts is not null)
+            {
+                // Keep the existing Gateway alive if artifact preparation or the final request fails.
+                // Preparation can change the recorded runtime path; do not launch the preflight request.
+                await _prepareArtifacts(session, cancellationToken).ConfigureAwait(false);
+                request = await _startRequestFactory(cancellationToken).ConfigureAwait(false);
+            }
             replacement = (session, request);
             Report(progress, GatewayStartStage.Stopping, "Stopping the gateway.");
         }
@@ -768,13 +791,15 @@ internal sealed class GatewayController
                 .ConfigureAwait(false);
         }
 
-        catch (Exception exception) when (
-            exception is SessionException or SessionLaunchException or Mxc.MxcException or IOException or UnauthorizedAccessException)
+        catch (Exception exception) when (IsInspectionFailure(exception))
         {
             _log($"Gateway inspection failed: {DiagnosticFailure.Describe(exception)}");
             return new SessionInspectResult { Error = exception.Message };
         }
     }
+
+    private static bool IsInspectionFailure(Exception exception) =>
+        exception is SessionException or SessionLaunchException or Mxc.MxcException or IOException or UnauthorizedAccessException;
 
     private static GatewayStatusReport Describe(
         GatewayRecord record,
@@ -795,7 +820,8 @@ internal sealed class GatewayController
                 GatewayState.Stopped,
                 record,
                 "The gateway is not running.",
-                DescribeStoppedGateway(record, inspection));
+                DescribeStoppedGateway(record, inspection),
+                Maintenance: inspection.Maintenance);
         }
 
         if (inspection.IsOwnedAndHealthy)

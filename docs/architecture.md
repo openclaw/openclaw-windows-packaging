@@ -497,6 +497,45 @@ before termination, and never kills a PID selected only by a snapshot.
 
 ## Companion uses the package's isolated session
 
+### Package recovery capability and passive observation
+
+Both active `status --json` and `status --passive --json` advertise
+`integration.gatewayRecovery.version: 1` with separate `repairOperations`,
+`passiveStatus`, and `artifactPreparation` capabilities. The optional
+`doctorUpdatePhaseProtocol: 1` comes only from this bundled application's
+`package.json`; it proves typed receipt support, not safe automatic repair.
+Older or unreadable metadata never triggers an unknown-command probe.
+
+Passive status takes the lifecycle lock without waiting and reads host records only.
+Its `host.target` identifies the recorded package and session. A busy lock reports
+`lifecycle-busy` without a target. Recorded run intent never proves Gateway liveness.
+Inspection neither calls MXC nor stages artifacts. Active execution prepares the
+current package artifacts through the existing session owner.
+
+`repairOperations` is false. The package does not accept repair jobs, start a
+worker, or read or create a repair journal. The explicitly confirmed manual
+`gateway-service repair --yes` command is unchanged.
+
+For metadata-capable launches, the session supervisor captures the machine
+receipt from `gateway run --json` separately from stderr. Exit 78 is terminal,
+not a restart handoff. A validated refusal is exposed by Gateway status/start
+as `gateway.maintenance` containing only version, direction, store kinds and
+versions, and action. Raw upstream diagnostic messages are not part of this
+typed projection. Unsupported or malformed receipts yield no typed facts.
+
+When active Gateway inspection cannot open the expected staged session helper
+because that specific file was not found, status keeps the Gateway unknown
+and reports `gateway.inspectionReason: "staged-helper-missing"`. A missing
+packaged source, unverified workspace, mismatching helper or unavailable
+supervisor receipt does not establish that reason. Passive status does not
+inspect the helper or assert its absence. No status path may start a repair job.
+
+This capability does not implement a resident MSIX servicing hook or prove
+unattended Store shutdown/restart delivery. Existing sign-in recovery is not
+evidence of post-servicing restart.
+
+### Companion session and launch ownership
+
 The Windows Companion app selects the current-user Gateway MSIX by its exact
 package registration and qualified `clawctl.exe` alias. It probes
 `clawctl status --json` for the versioned `isolated-session` integration
