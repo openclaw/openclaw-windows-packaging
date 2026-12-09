@@ -325,7 +325,7 @@ public sealed class ProgramTests : IDisposable
 
     [Theory]
     [InlineData("start", "Preparing the isolated session.")]
-    [InlineData("restart", "Stopping the gateway.")]
+    [InlineData("restart", "Preparing to restart the gateway.")]
     public async Task GatewayLifecycleNarratesOnStandardErrorOnly(
         string action,
         string firstStage)
@@ -3807,7 +3807,8 @@ public sealed class ProgramTests : IDisposable
             log,
             runtime.RequireSetup,
             runtime.LifecycleLock,
-            record => runtime.StageHelper(record));
+            record => runtime.StageHelper(record),
+            (_, _) => throw new InvalidOperationException("Teardown must never restart the gateway."));
 
         return new TeardownOrchestrator(
             runtime.LifecycleLock,

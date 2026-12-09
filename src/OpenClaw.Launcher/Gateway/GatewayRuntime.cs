@@ -1,6 +1,8 @@
 using System.Runtime.InteropServices;
 using System.Security.Principal;
 using OpenClaw.Launcher.Session;
+using OpenClaw.Launcher.StateTransfer;
+using OpenClaw.SessionProtocol;
 
 namespace OpenClaw.Launcher.Gateway;
 
@@ -239,7 +241,19 @@ internal sealed partial class GatewayRuntime
             session.RequireSetup,
             session.LifecycleLock,
             record => session.StageHelper(record),
+            RequireNoPendingActivationAsync,
             clock);
+
+        async Task RequireNoPendingActivationAsync(SessionRecord record, CancellationToken cancellationToken)
+        {
+            SessionStateTransferResult activation = await StateTransferCoordinator
+                .InspectAsync(session, record, cancellationToken).ConfigureAwait(false);
+            if (activation.Pending)
+            {
+                throw new SessionException(
+                    "State activation is pending. Run `clawctl status`, then `clawctl restore --rollback --yes`.");
+            }
+        }
 
         // The gateway is a long-lived Node.js process that loads the same
         // native addons as a foreground launch, so it needs the same redirect.
