@@ -168,6 +168,34 @@ If the message instead says teardown is incomplete, finish it with
 `clawctl teardown` before setting up again. Do not expect `openclaw`, status,
 or a gateway command to repair degraded setup state implicitly.
 
+## The recorded isolated session no longer exists in Windows
+
+**Check.** `openclaw` and `clawctl` commands say the isolated session recorded
+for this installation no longer exists in Windows, and `clawctl status`
+reports the session as `stale`. The `Agent` row names the previous agent.
+
+**Likely cause.** Windows no longer has a registration for the recorded agent
+user (MXC `StaleId`, native code `0x80070490`). OpenClaw removes that
+registration only through `clawctl teardown` or `clawctl setup --fresh`.
+
+**Fix.** Run `clawctl setup`. It provisions a replacement agent without
+deprovisioning the previous one, leaves that agent's account and profile in
+place, and names it as `Previous agent`. To bring its state across, recover
+from its profile folder. Access to another agent's profile normally requires
+an elevated terminal:
+
+```powershell
+clawctl recover "C:\Users\A1-B2" --dry-run
+clawctl recover "C:\Users\A1-B2" --yes
+```
+
+Windows records each profile folder under
+`HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\<SID>`. Setup
+writes the previous agent's SID to the diagnostic log that
+`clawctl collect-logs` collects. Do not run `clawctl setup --fresh`, which
+clears the package-local record of the previous agent, or create an agent user
+with other Windows tools; this installation does not own one created that way.
+
 ## The session is unavailable or will not start
 
 **Check.** Run:

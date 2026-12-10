@@ -40,7 +40,8 @@ internal sealed record SetupCommandResult(
     string? SandboxId = null,
     bool Fresh = false,
     SetupRuntimeLocation? RuntimeLocation = null,
-    bool LocalStateCleared = false) : IClawCtlResult
+    bool LocalStateCleared = false,
+    SessionRecord? SupersededSession = null) : IClawCtlResult
 {
     public string Command => Fresh ? "setup --fresh" : "setup";
 }

@@ -640,6 +640,16 @@ internal static class ClawCtlConsole
             view.Row("Session", Status(view, StatusKind.Success, "ready"));
         }
 
+        if (result.SupersededSession is { } superseded)
+        {
+            view.Row(
+                "Previous agent",
+                new Text(superseded.AgentUserName ?? "not recorded"));
+            view.Detail(
+                "its session no longer existed in Windows, so setup replaced it " +
+                "and left its profile in place");
+        }
+
         if (result.Warning is not null)
         {
             view.Blank();
@@ -654,6 +664,13 @@ internal static class ClawCtlConsole
 
         if (result.ExitCode == 0)
         {
+            if (result.SupersededSession is not null)
+            {
+                view.Blank();
+                view.Line("To bring the previous agent's state across:");
+                view.Command("Run", "clawctl recover \"<previous agent profile>\"");
+            }
+
             view.Blank();
             view.Line("When you're ready, you may want to configure OpenClaw:");
             view.Command("Optional", "openclaw onboard");
@@ -729,10 +746,15 @@ internal static class ClawCtlConsole
         }
         else if (result.Session.Availability == Session.SessionAvailability.Stale)
         {
+            // Plain setup replaces the provision and leaves the previous
+            // agent's profile in place; a fresh reset would clear the record
+            // that names that agent.
+            view.Blank();
+            view.Command("Run", "clawctl setup");
+            view.Line("Setup keeps the previous agent's profile. To bring its state across:");
+            view.Command("Then", "clawctl recover \"<previous agent profile>\"");
             view.Blank();
             view.IssueGuidance();
-            view.Blank();
-            view.Command("Recover with", "clawctl setup --fresh");
         }
     }
 
