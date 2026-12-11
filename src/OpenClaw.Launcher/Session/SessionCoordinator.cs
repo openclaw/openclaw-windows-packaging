@@ -88,6 +88,29 @@ internal sealed class UnownedSetupEvidenceException : SessionException
 }
 
 /// <summary>
+/// The isolation backend no longer recognizes the recorded provision.
+/// </summary>
+/// <remarks>
+/// Explicit setup replaces it without deprovisioning the previous agent, so
+/// the message names that preservation path. The backend's own remediation
+/// text names OS tooling that cannot produce an agent this installation owns,
+/// and remains only in the inner exception for diagnostics.
+/// </remarks>
+[SuppressMessage(
+    "Design",
+    "CA1032:Implement standard exception constructors",
+    Justification =
+        "The message must name the replacement and recovery path; a " +
+        "caller-supplied message could instead repeat the backend's advice.")]
+internal sealed class RecordedSessionMissingException : SessionException
+{
+    public RecordedSessionMissingException(string? agentUserName, Exception innerException)
+        : base(SessionCoordinator.DescribeMissingProvision(agentUserName), innerException)
+    {
+    }
+}
+
+/// <summary>
 /// The recorded session exists but cannot be used, and replacing it silently
 /// would risk abandoning a live backend session.
 /// </summary>
@@ -284,7 +307,7 @@ internal sealed class SessionCoordinator
                 SessionAvailability.Stale,
                 status.Record,
                 null,
-                "MXC reported that the recorded provision is missing. Run `clawctl setup` to replace it.");
+                DescribeMissingProvision(status.Record.AgentUserName));
         }
         catch (MxcException exception) when (exception.Code == MxcErrorCode.RuntimeUnavailable)
         {
@@ -437,9 +460,28 @@ internal sealed class SessionCoordinator
             ?? throw new SessionException(
                 "No isolated session is recorded. Run `clawctl setup` first.");
 
-        await StartAsync(record, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await StartAsync(record, cancellationToken).ConfigureAwait(false);
+        }
+        catch (MxcException exception) when (exception.Code == MxcErrorCode.StaleId)
+        {
+            throw new RecordedSessionMissingException(record.AgentUserName, exception);
+        }
+
         return record;
     }
+
+    /// <summary>
+    /// Explains a recorded provision the backend no longer recognizes, and
+    /// the setup-then-recover path that keeps the previous agent's state.
+    /// </summary>
+    internal static string DescribeMissingProvision(string? agentUserName) =>
+        "The isolated session recorded for this installation" +
+        (string.IsNullOrWhiteSpace(agentUserName) ? string.Empty : $" (agent {agentUserName})") +
+        " no longer exists in Windows. Run `clawctl setup` to create a replacement. " +
+        "Setup keeps the previous agent's profile, so `clawctl recover` can then " +
+        "bring that agent's state across from its profile folder.";
 
     /// <summary>
     /// Stops the session, keeping the provision and the guest profile.
