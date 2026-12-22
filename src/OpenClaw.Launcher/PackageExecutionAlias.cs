@@ -92,8 +92,6 @@ internal static class PackageExecutionAlias
             return false;
         }
 
-        // The alias becomes one path segment under the package's own alias
-        // directory, so anything that could address another directory is refused.
         string alias = aliases[0];
         if (alias.Length == 0 ||
             alias.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
