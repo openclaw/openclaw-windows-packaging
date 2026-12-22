@@ -12,9 +12,6 @@ internal sealed record ClawCtlHelpModel(
     IReadOnlyList<ClawCtlHelpEntry> Commands,
     IReadOnlyList<ClawCtlHelpEntry> Options);
 
-// Help is described from the live command tree rather than a hand-maintained
-// list, so a command added to ClawCtlCommandLine appears in help without an
-// edit here. The only thing a new command must supply is a description.
 internal static class ClawCtlHelp
 {
     internal static ClawCtlHelpModel Describe(Command command)
@@ -47,9 +44,6 @@ internal static class ClawCtlHelp
             options);
     }
 
-    // A command's own options, then the recursive options it inherits.
-    // Omitting inherited options would under-report the command line the user
-    // can actually type.
     private static List<ClawCtlHelpEntry> CollectOptions(Command command)
     {
         List<ClawCtlHelpEntry> entries = [];
@@ -89,9 +83,6 @@ internal static class ClawCtlHelp
 
     private static string DescribeTerm(Option option)
     {
-        // Options carry Windows-style "/h" aliases as well as POSIX ones.
-        // Listing both widens the term column for every row to describe a
-        // spelling nobody reads help to discover, so only POSIX forms appear.
         List<string> forms = [option.Name];
         foreach (string alias in option.Aliases)
         {
@@ -124,9 +115,6 @@ internal static class ClawCtlHelp
         }
     }
 
-    // RootCommand names itself after the entry assembly, which is the test host
-    // or the scenario driver rather than the launcher, so the root contributes
-    // no name here and the caller supplies the real one.
     private static string BuildRelativePath(Command command)
     {
         List<string> names = [];
