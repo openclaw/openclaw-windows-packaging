@@ -315,9 +315,6 @@ internal sealed class HostPaths
                 "The local application data directory is unavailable.");
         }
 
-        // A packaged process writes inside its own LocalState so the state is
-        // removed with the package and cannot collide with another
-        // installation's.
         string stateRoot = packageFamilyName is null
             ? Path.Combine(localAppData, UnpackagedDirectoryName)
             : Path.Combine(
