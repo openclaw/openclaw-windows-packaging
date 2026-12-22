@@ -7,8 +7,6 @@ public sealed class MxcSandboxIdTests
     [Fact]
     public void IdentityPreservesTheCompleteOpaqueValue()
     {
-        // The backend carries the provisioning app identity inside the id, so
-        // persisting only the trailing instance segment loses it.
         const string value = "iso:PFN:Contoso.App_8wekyb3d8bbwe:5f2c";
 
         MxcSandboxId sandboxId = MxcSandboxId.Parse(value);
