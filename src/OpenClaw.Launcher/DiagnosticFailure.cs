@@ -19,8 +19,6 @@ namespace OpenClaw.Launcher;
 /// </remarks>
 internal static class DiagnosticFailure
 {
-    // Deeper than any wrapper chain this host builds; the bound only stops a
-    // pathological chain from growing a log entry without limit.
     private const int MaximumDepth = 8;
 
     public static string Describe(Exception exception)
@@ -44,9 +42,6 @@ internal static class DiagnosticFailure
         return builder.ToString();
     }
 
-    // Each cause's frames come before those of the exception that wraps it,
-    // as Exception.ToString() lays out a chain: the frames closest to the
-    // original fault lead. Aggregated siblings are all visited, in order.
     private static void AppendStackTraces(
         StringBuilder builder,
         Exception exception,
@@ -116,7 +111,6 @@ internal static class DiagnosticFailure
             return;
         }
 
-        // Numbered so sibling causes cannot be read as one nested chain.
         builder.Append(string.Create(CultureInfo.InvariantCulture, $"{causes.Count} causes: "));
         for (int index = 0; index < causes.Count; index++)
         {
@@ -150,8 +144,6 @@ internal static class DiagnosticFailure
                 }.Where(static part => part is not null)),
             SessionStateException state => $"fault {state.Fault}",
 
-            // Before ExternalException: Win32Exception's HRESULT is usually
-            // the generic E_FAIL, while the native error names the fault.
             Win32Exception win32 => string.Create(
                 CultureInfo.InvariantCulture,
                 $"Win32 error {win32.NativeErrorCode}"),
