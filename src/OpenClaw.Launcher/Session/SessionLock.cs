@@ -35,8 +35,6 @@ internal sealed class NamedSessionLock : ISessionLock
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(scope);
 
-        // The LocalState path makes this installation-specific. Global\ then
-        // carries that same lock across console and remote desktop sessions.
         _name = "Global\\OpenClawSessionLifecycle_" + Sanitize(scope);
     }
 
@@ -88,9 +86,6 @@ internal sealed class NamedSessionLock : ISessionLock
 
         public Handle(string name, TimeSpan timeout)
         {
-            // Mutex ownership is thread-affine; lifecycle methods await backend
-            // I/O and can dispose on a different thread. Keep ownership on one
-            // dedicated thread while the caller holds this transferable lease.
             _owner = new Thread(() => Hold(name, timeout)) { IsBackground = true };
             _owner.Start();
         }
