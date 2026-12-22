@@ -79,8 +79,6 @@ internal static partial class NodeRuntimeInstaller
                 archivePath);
         }
 
-        // LocalState is shared across Windows sessions. Keep validation and
-        // publication on this thread because mutex ownership is thread-affine.
         using var mutex = new Mutex(
             initiallyOwned: false,
             GetInstallMutexName(installDirectory));
