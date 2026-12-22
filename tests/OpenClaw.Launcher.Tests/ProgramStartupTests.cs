@@ -97,8 +97,6 @@ public sealed class ProgramStartupTests : IDisposable
         string log = await File.ReadAllTextAsync(logPath);
         Assert.Contains("Unhandled failure", log, StringComparison.Ordinal);
 
-        // The failed write is logged with its message, not only its type, so
-        // a lost error report is still diagnosable from the bundle.
         Assert.Contains(
             disposed
                 ? "Failure output to standard error failed: ObjectDisposedException: "
@@ -286,17 +284,32 @@ public sealed class ProgramStartupTests : IDisposable
         }
     }
 
-    // Losing the log must not take the command down with it: the host warns
-    // once and keeps running.
     [Fact]
-    public async Task UnavailableDiagnosticsWarnsOnceAndStillRunsTheCommand()
+    public Task UnavailableDiagnosticsWarnsOnceAndStillRunsTheCommand() =>
+        AssertDiagnosticsWarningAndVersionAsync(
+            () => throw new IOException("The log is unavailable."),
+            "Unable to create diagnostics");
+
+    [Fact]
+    public Task ClosedDiagnosticLogWarnsOnceAcrossWrites()
+    {
+        HostDiagnosticLog closedLog = HostDiagnosticLog.Create(
+            Path.Combine(_testDirectory, "logs", "openclaw.log"));
+        closedLog.Dispose();
+
+        return AssertDiagnosticsWarningAndVersionAsync(() => closedLog, "Unable to write diagnostics");
+    }
+
+    private async Task AssertDiagnosticsWarningAndVersionAsync(
+        Func<HostDiagnosticLog> createDiagnostics,
+        string expectedWarning)
     {
         using var output = new StringWriter();
         using var error = new StringWriter();
         HostStartup startup = new()
         {
             Entrypoint = HostEntrypoint.Control,
-            CreateDiagnostics = () => throw new IOException("The log is unavailable."),
+            CreateDiagnostics = createDiagnostics,
             BaseDirectory = _testDirectory,
             Output = output,
             Error = error
@@ -305,13 +318,10 @@ public sealed class ProgramStartupTests : IDisposable
         int exitCode = await Program.RunAsync(["--version"], startup);
 
         Assert.Equal(0, exitCode);
-        Assert.Contains(
-            "Unable to create diagnostics",
-            error.ToString(),
-            StringComparison.Ordinal);
+        Assert.Single(
+            error.ToString().Split('\n'),
+            line => line.Contains(expectedWarning, StringComparison.Ordinal));
 
-        // The point of the test is that the command still produced its result
-        // after diagnostics failed, not what the version happens to be.
         Assert.Contains(
             ClawCtlBuildMetadata.PackageVersion,
             output.ToString(),
@@ -413,9 +423,6 @@ public sealed class ProgramStartupTests : IDisposable
         Assert.Empty(backend.Calls);
     }
 
-    // A field report arrived as "Unhandled failure: MxcException" and nothing
-    // else: setup had provisioned the session and MXC refused to start it, but
-    // the bundle named neither the backend's error nor the build it ran on.
     [Fact]
     public async Task SetupFailureLogsTheBackendErrorThrowSiteAndEnvironment()
     {
