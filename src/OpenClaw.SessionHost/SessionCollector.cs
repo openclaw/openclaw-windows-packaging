@@ -296,9 +296,6 @@ internal static class SessionCollector
                 return;
             }
 
-            // Shared read/write/delete because the agent's own OpenClaw
-            // processes hold their logs open while they run; an exclusive open
-            // would fail on exactly the live installation worth collecting.
             using ProtectedDirectoryChain destinationAuthority = ProtectDirectoryBelow(
                 request.DestinationDirectory!,
                 Path.GetDirectoryName(destination)!,

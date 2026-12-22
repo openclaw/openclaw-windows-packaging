@@ -110,8 +110,6 @@ public sealed class SessionCollectorTests : IDisposable
         Assert.Equal(2, result.Entries!.Count);
     }
 
-    // The credential stores sit in the same directory as the logs worth
-    // collecting, so the deny list is the only thing keeping them out.
     [Theory]
     [InlineData("openclaw-agent.sqlite")]
     [InlineData("openclaw-agent.sqlite-wal")]
@@ -268,8 +266,6 @@ public sealed class SessionCollectorTests : IDisposable
         string existingFileName,
         IntPtr securityAttributes);
 
-    // Collection exists for broken installations, so an absent source has to be
-    // reported rather than treated as a failure.
     [Fact]
     public void MissingSourcesAreReportedWithoutFailing()
     {
@@ -520,10 +516,6 @@ public sealed class SessionCollectorTests : IDisposable
         }
     }
 
-    // The host cannot name the agent's profile: the account is generated and
-    // its directory is ACL'd against the host user. An absolute path built on
-    // the host names the host's own profile, which is how a bundle came back
-    // reporting every agent source as "not present".
     [Theory]
     [InlineData(@"C:\Users\someone-else\.openclaw")]
     [InlineData(@"..\..\Windows")]
@@ -541,8 +533,6 @@ public sealed class SessionCollectorTests : IDisposable
                 SessionCollectProtocol.SerializeRequest(request)));
     }
 
-    // Only the guest knows where the agent profile is, so the same request has
-    // to resolve to whichever profile it runs under.
     [Fact]
     public void SourcesResolveAgainstTheProfileTheGuestRunsUnder()
     {
@@ -560,9 +550,6 @@ public sealed class SessionCollectorTests : IDisposable
             File.ReadAllText(Path.Combine(Destination, "openclaw.log")));
     }
 
-    // The directories worth collecting also hold megabytes of shell completions
-    // and the agent's own workspace content, none of which belongs in a bundle
-    // handed to someone else.
     [Fact]
     public void ADirectorySourceTakesOnlyItsPattern()
     {
