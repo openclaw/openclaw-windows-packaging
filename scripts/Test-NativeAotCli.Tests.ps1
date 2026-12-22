@@ -128,9 +128,6 @@ try {
         throw "The NativeAOT publish did not produce '$driver'."
     }
 
-    # The management entrypoint is selected by executable name, so the copy is
-    # how this gate reaches clawctl. It is test infrastructure and never a
-    # runtime extraction step.
     $clawctl = Join-Path $publishRoot 'clawctl.exe'
     Copy-Item -LiteralPath $driver -Destination $clawctl -Force
 
@@ -146,8 +143,6 @@ try {
         -Description 'NativeAOT scenario driver running as clawctl.exe'
     Write-Host $output
 
-    # A gate that passes under any executable name would not be testing the
-    # alias at all. Under the wrong name the driver's first scenario must fail.
     $wrongName = Join-Path $publishRoot 'notclawctl.exe'
     Copy-Item -LiteralPath $driver -Destination $wrongName -Force
     Assert-Invocation `
@@ -165,8 +160,4 @@ finally {
     }
 }
 
-# The negative check deliberately runs a native command that exits non-zero, and
-# $LASTEXITCODE is still set when the script ends. GitHub Actions exits a pwsh
-# step with that value, so a fully successful run would otherwise report
-# failure. Any assertion failure throws instead and never reaches this line.
 exit 0
