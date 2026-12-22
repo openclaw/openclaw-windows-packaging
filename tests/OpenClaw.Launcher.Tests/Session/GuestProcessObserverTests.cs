@@ -37,9 +37,6 @@ public sealed class GuestProcessObserverTests
     [Fact]
     public void AListenerIsNotCreditedToAnUnrelatedProcess()
     {
-        // An open port proves only that something is listening. Without this
-        // distinction any program in the session could be mistaken for the
-        // gateway.
         var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
         try
@@ -78,9 +75,6 @@ public sealed class GuestProcessObserverTests
     [Fact]
     public void AChildProcessCountsAsOwnedByItsParent()
     {
-        // The gateway is a child of the supervisor, not the supervisor itself,
-        // so an ownership check comparing identifiers alone would reject every
-        // real gateway.
         using Process child = StartLongRunningProcess();
         try
         {
@@ -128,8 +122,6 @@ public sealed class GuestProcessObserverTests
 
     internal static Process StartLongRunningProcess()
     {
-        // An inbox executable that simply waits, so the test needs no fixture
-        // binary of its own.
         ProcessStartInfo startInfo = new()
         {
             FileName = Path.Combine(
@@ -554,8 +546,6 @@ public sealed class SessionInspectorTests
     [Fact]
     public void AReusedIdentifierIsNotAcceptedAsTheRecordedProcess()
     {
-        // Windows reuses process identifiers, so a live process with the
-        // recorded identifier but a different creation time is someone else's.
         using Process child = GuestProcessObserverTests.StartLongRunningProcess();
         try
         {

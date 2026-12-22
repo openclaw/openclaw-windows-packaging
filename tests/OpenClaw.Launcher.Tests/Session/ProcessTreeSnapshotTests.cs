@@ -37,8 +37,6 @@ public sealed class ProcessTreeSnapshotTests
     [Fact]
     public void AChildThatStartedInTheSameTickAsItsParentIsStillOwned()
     {
-        // Creation times are coarse, so a gateway the supervisor starts at
-        // once can carry exactly the supervisor's timestamp.
         SyntheticSession session = GatewaySession().WithStartTime(Gateway, At(0));
 
         Assert.Equal([GatewayPort], OwnedPorts(session, (GatewayPort, Gateway)));
@@ -59,8 +57,6 @@ public sealed class ProcessTreeSnapshotTests
     [Fact]
     public void AnUnrelatedOwnerIsNeverOpened()
     {
-        // Each of these owners refuses to be opened. Opening them one listener
-        // at a time is what made a single inspection take seconds.
         IReadOnlyList<int> owned = OwnedPorts(
             GatewaySession(),
             (135, ServiceHost),
@@ -76,8 +72,6 @@ public sealed class ProcessTreeSnapshotTests
     [InlineData(Supervisor)]
     public void AParentThatStartedAfterItsChildIsAReusedIdentifier(int reused)
     {
-        // Once a parent exits, a later process can inherit its identifier;
-        // only the creation order shows that it is not the real parent.
         SyntheticSession session = GatewaySession().WithStartTime(reused, At(60));
 
         Assert.Empty(OwnedPorts(session, (GatewayPort, GatewayChild)));
@@ -97,8 +91,6 @@ public sealed class ProcessTreeSnapshotTests
     [Fact]
     public void AnOwnerMissingFromTheSnapshotIsNotOwned()
     {
-        // The owner exited between reading the listener table and taking the
-        // snapshot.
         SyntheticSession session = GatewaySession().Without(GatewayChild);
 
         Assert.Empty(OwnedPorts(session, (GatewayPort, GatewayChild)));
@@ -110,8 +102,6 @@ public sealed class ProcessTreeSnapshotTests
     [InlineData(1302)]
     public void ACycleInTheSnapshotEndsAsNotOwned(int loopsBackTo)
     {
-        // Identifier reuse can make parent links circular. With equal creation
-        // times nothing but cycle detection can end the walk.
         SyntheticSession session = GatewaySession()
             .With(1300, 1301, At(5))
             .With(1301, 1302, At(5))
@@ -123,9 +113,6 @@ public sealed class ProcessTreeSnapshotTests
     [Fact]
     public void EachOwnedPortIsReportedOnceInAscendingOrder()
     {
-        // One inspection judges the whole table from one snapshot: unsorted
-        // rows, repeated rows, an unrelated owner sharing the gateway's port,
-        // and listeners that belong to System.
         IReadOnlyList<int> owned = OwnedPorts(
             GatewaySession(),
             (18792, GatewayChild),
@@ -144,8 +131,6 @@ public sealed class ProcessTreeSnapshotTests
     [Fact]
     public void NoSnapshotIsTakenWhenTheSupervisorOwnsEveryListener()
     {
-        // A snapshot that would fail cannot fail an inspection that never
-        // needs one.
         SyntheticSession session = GatewaySession().WithFailingSnapshot();
 
         Assert.Equal(
@@ -156,9 +141,6 @@ public sealed class ProcessTreeSnapshotTests
     [Fact]
     public void ASnapshotFailureFailsTheInspectionWhenAnotherProcessListens()
     {
-        // Reporting the gateway's listener as unowned would call a healthy
-        // gateway unhealthy, so the failure has to surface and leave the
-        // inspection unknown.
         SyntheticSession session = GatewaySession().WithFailingSnapshot();
 
         Assert.Throws<Win32Exception>(

@@ -225,8 +225,6 @@ internal sealed class ProcessTreeSnapshot
             return true;
         }
 
-        // Only a chain that reaches the ancestor can pass the start-time
-        // checks, so any other chain is rejected before a process is opened.
         List<int>? chain = ChainTo(candidate, ancestor);
         if (chain is null)
         {
@@ -272,8 +270,6 @@ internal sealed class ProcessTreeSnapshot
         int current = candidate;
         var seen = new HashSet<int>();
 
-        // Bounded by the set of visited identifiers, because the snapshot can
-        // contain a cycle once identifiers are reused.
         while (parents.TryGetValue(current, out int parent) && seen.Add(current))
         {
             chain.Add(parent);
