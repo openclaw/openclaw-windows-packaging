@@ -50,7 +50,6 @@ public sealed class MxcReadinessTests : IDisposable
         Assert.NotNull(report.RuntimeUnavailableReason);
         Assert.Equal(_testDirectory, report.RuntimeDirectory);
 
-        // SDK API failure leaves only host-build evidence.
         Assert.Equal(MxcHostSupport.Supported, report.HostSupport);
         Assert.Equal(MxcSupportEvidence.HostBuild, report.SupportEvidence);
     }
@@ -74,9 +73,6 @@ public sealed class MxcReadinessTests : IDisposable
     [Fact]
     public async Task BackendProbeOverridesAnOtherwiseSupportedBuild()
     {
-        // The decisive case: a new enough build whose backend is nonetheless
-        // unusable. Trusting the build number alone would promise a capability
-        // this host does not have.
         string runtimeDirectory = StageRuntime();
 
         MxcReadinessReport report = await MxcReadiness.ProbeAsync(
@@ -87,6 +83,9 @@ public sealed class MxcReadinessTests : IDisposable
 
         Assert.Equal(MxcHostSupport.Unsupported, report.HostSupport);
         Assert.Equal(MxcSupportEvidence.BackendProbe, report.SupportEvidence);
+        string diagnostic = report.Describe();
+        Assert.Contains("Unsupported from BackendProbe evidence", diagnostic, StringComparison.Ordinal);
+        Assert.Contains("backend probe isolation sessions unavailable", diagnostic, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -164,8 +163,6 @@ public sealed class MxcReadinessTests : IDisposable
     [Fact]
     public async Task AnUndeterminableHostBuildIsReportedAsUnknownNotUnsupported()
     {
-        // Reporting unsupported would tell a capable machine's user that
-        // isolated sessions can never work there.
         MxcReadinessReport report = await MxcReadiness.ProbeAsync(
             RuntimeAt(_testDirectory),
             () => null,
@@ -189,8 +186,6 @@ public sealed class MxcReadinessTests : IDisposable
         Assert.Empty(Directory.GetFileSystemEntries(_testDirectory));
     }
 
-    // A refusal with no probe result looks identical to a refusal the backend
-    // measured; the description is what tells them apart in a bundle.
     [Fact]
     public void AFailedProbeIsDescribedWithTheBuildEvidenceUsedInstead()
     {
