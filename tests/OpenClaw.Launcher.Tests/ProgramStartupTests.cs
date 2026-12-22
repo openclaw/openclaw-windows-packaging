@@ -6,10 +6,6 @@ using OpenClaw.Launcher.Tests.Session;
 
 namespace OpenClaw.Launcher.Tests;
 
-// Startup is the part of the host that owns diagnostics, argument routing, the
-// operational error boundary, and disposal. These scenarios drive the real
-// Program.RunAsync with fixture-owned storage, so a regression there is caught
-// without a test ever writing to the developer's profile.
 public sealed class ProgramStartupTests : IDisposable
 {
     private readonly string _testDirectory = TestDirectory.Create();
@@ -44,8 +40,6 @@ public sealed class ProgramStartupTests : IDisposable
         Assert.Contains("Host exiting", log, StringComparison.Ordinal);
     }
 
-    // The library's default exception handler is disabled so this boundary,
-    // not System.CommandLine, reports operational failures.
     [Fact]
     public async Task OperationalFailureRecommendsCollectingLogsAndExitsNonZero()
     {
@@ -328,9 +322,6 @@ public sealed class ProgramStartupTests : IDisposable
             StringComparison.Ordinal);
     }
 
-    // Startup routes the agent alias without letting the clawctl parser see
-    // the arguments. On a machine that cannot host a session it fails loudly,
-    // and the failure is the host's, not the parser's.
     [Fact]
     public async Task AgentStartupFailsLoudlyWithoutParsingItsArguments()
     {
@@ -376,9 +367,6 @@ public sealed class ProgramStartupTests : IDisposable
             Error = error
         };
 
-    // Over SSH the new logon guidance rendered, but clawctl still appended
-    // "This shouldn't happen. Please report it", inviting bug reports for a
-    // refusal the user fixes by opening a desktop terminal.
     [Fact]
     public async Task NonInteractiveLogonRefusalIsNotReportedAsADefect()
     {
