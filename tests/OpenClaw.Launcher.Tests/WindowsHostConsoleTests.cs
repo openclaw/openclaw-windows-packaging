@@ -14,11 +14,7 @@ public sealed class WindowsHostConsoleTests
             InputCodePage = 437,
             OutputCodePage = 1252
         };
-        var encoding = new FakeConsoleEncoding
-        {
-            InputEncoding = Encoding.ASCII,
-            OutputEncoding = Encoding.ASCII
-        };
+        var encoding = new FakeConsoleEncoding(native);
         var console = new WindowsHostConsole(native, encoding);
 
         IDisposable capture = console.Capture(_ => { });
@@ -72,13 +68,9 @@ public sealed class WindowsHostConsoleTests
     [Fact]
     public void InitializeUtf8ToleratesEncodingSettersWithoutConsoleHandles()
     {
-        var encoding = new FakeConsoleEncoding
-        {
-            InputEncoding = Encoding.ASCII,
-            OutputEncoding = Encoding.ASCII,
-            ThrowWhenSet = true
-        };
-        var console = new WindowsHostConsole(new FakeConsoleNativeApi(), encoding);
+        var native = new FakeConsoleNativeApi();
+        var encoding = new FakeConsoleEncoding(native) { ThrowWhenSet = true };
+        var console = new WindowsHostConsole(native, encoding);
 
         console.InitializeUtf8();
 
@@ -94,11 +86,7 @@ public sealed class WindowsHostConsoleTests
             InputCodePage = 437,
             OutputCodePage = 1252
         };
-        var encoding = new FakeConsoleEncoding
-        {
-            InputEncoding = Encoding.ASCII,
-            OutputEncoding = Encoding.ASCII
-        };
+        var encoding = new FakeConsoleEncoding(native);
         var console = new WindowsHostConsole(native, encoding);
 
         using (console.Capture(_ => { }))
@@ -259,27 +247,35 @@ public sealed class WindowsHostConsoleTests
 
     }
 
-    private sealed class FakeConsoleEncoding : IConsoleEncoding
+    private sealed class FakeConsoleEncoding(FakeConsoleNativeApi native) : IConsoleEncoding
     {
         private Encoding _inputEncoding = Encoding.ASCII;
         private Encoding _outputEncoding = Encoding.ASCII;
 
         public bool ThrowWhenSet { get; set; }
 
-        public required Encoding InputEncoding
+        public Encoding InputEncoding
         {
             get => _inputEncoding;
-            set => _inputEncoding = ThrowWhenSet
-                ? throw new IOException("No console input handle.")
-                : value;
+            set
+            {
+                _inputEncoding = ThrowWhenSet
+                    ? throw new IOException("No console input handle.")
+                    : value;
+                native.SetConsoleCP((uint)value.CodePage);
+            }
         }
 
-        public required Encoding OutputEncoding
+        public Encoding OutputEncoding
         {
             get => _outputEncoding;
-            set => _outputEncoding = ThrowWhenSet
-                ? throw new IOException("No console output handle.")
-                : value;
+            set
+            {
+                _outputEncoding = ThrowWhenSet
+                    ? throw new IOException("No console output handle.")
+                    : value;
+                native.SetConsoleOutputCP((uint)value.CodePage);
+            }
         }
     }
 }

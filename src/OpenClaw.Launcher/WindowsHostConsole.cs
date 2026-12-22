@@ -308,8 +308,6 @@ internal sealed class WindowsHostConsole : IHostConsole
                     () => _native.SetConsoleMode(handle, mode));
             }
 
-            // Console's managed encoding setters update the native code page.
-            // Restore them first so the captured code pages remain authoritative.
             TryRestore("input encoding", () => _encoding.InputEncoding = _inputEncoding);
             TryRestore("output encoding", () => _encoding.OutputEncoding = _outputEncoding);
             TryRestore("input code page", () =>
