@@ -24,8 +24,6 @@ public sealed class SessionLockTests
         using ISessionLockHandle? first = sessionLock.TryAcquire(TimeSpan.Zero);
         Assert.NotNull(first);
 
-        // A separate thread stands in for a separate process: a named mutex is
-        // reentrant for its owning thread, so the same thread would succeed.
         ISessionLockHandle? second = null;
         var thread = new Thread(() => second = sessionLock.TryAcquire(TimeSpan.Zero));
         thread.Start();
@@ -95,8 +93,6 @@ public sealed class SessionLockTests
     {
         NamedSessionLock sessionLock = CreateLock("abandoned");
 
-        // Abandon the actual kernel mutex, not a transferable lease (which
-        // deliberately keeps ownership on a surviving dedicated thread).
         using var kernelMutex = new Mutex(false, sessionLock.Name);
         var abandoner = new Thread(() => kernelMutex.WaitOne());
         abandoner.Start();
