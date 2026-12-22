@@ -13,8 +13,6 @@ public sealed class HostEnvironmentTests : IDisposable
         GC.SuppressFinalize(this);
     }
 
-    // The update revision is what the documented IsolationSession minimum is
-    // stated in, so a build without it cannot be compared to that minimum.
     [Fact]
     public void WindowsIsReportedWithItsUpdateRevision()
     {
@@ -39,7 +37,6 @@ public sealed class HostEnvironmentTests : IDisposable
                 Architecture.X64));
     }
 
-    // Emulation changes which staged runtime and Node.js archive run.
     [Fact]
     public void AnEmulatedProcessIsDistinguishedFromItsHost()
     {
@@ -100,8 +97,6 @@ public sealed class HostEnvironmentTests : IDisposable
         Assert.Equal("archive missing", HostEnvironment.DescribeNodeJs(null, Architecture.X64));
     }
 
-    // A Store install, a test-signed MSIX, and a loose registration of one
-    // checkout share a family name; only provenance tells a bundle which ran.
     [Theory]
     [InlineData(
         nameof(PackageOrigin.DeveloperUnsigned),
@@ -109,6 +104,11 @@ public sealed class HostEnvironmentTests : IDisposable
         @"E:\repo\openclaw-windows-packaging\artifacts\local-package\x64\layout",
         "(Developer Mode loose-layout registration, origin DeveloperUnsigned) at " +
         @"E:\repo\openclaw-windows-packaging\artifacts\local-package\x64\layout")]
+    [InlineData(
+        nameof(PackageOrigin.DeveloperSigned),
+        true,
+        @"C:\fixture\layout",
+        @"(Developer Mode loose-layout registration, origin DeveloperSigned) at C:\fixture\layout")]
     [InlineData(
         nameof(PackageOrigin.Store),
         false,
@@ -155,9 +155,6 @@ public sealed class HostEnvironmentTests : IDisposable
         Assert.Equal("unpackaged", HostEnvironment.DescribePackage(null));
     }
 
-    // The test host is not packaged, so this cannot observe a real origin. It
-    // does prove each AppModel entry point binds: the origin export lives in
-    // kernelbase.dll, and a wrong library or name fails only at first call.
     [Fact]
     public void AnUnpackagedProcessHasNoProvenance()
     {

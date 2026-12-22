@@ -57,8 +57,6 @@ internal sealed record HostEnvironment(
                 CultureInfo.InvariantCulture,
                 $"{osVersion.Major}.{osVersion.Minor}.{hostBuild.Build}.{hostBuild.UpdateBuildRevision}");
 
-        // They differ under emulation, and the process architecture is the one
-        // that selects the staged MXC runtime and Node.js archive.
         return $"{version} ({osArchitecture} OS, {processArchitecture} process)";
     }
 
@@ -102,8 +100,6 @@ internal sealed record HostEnvironment(
             return "unpackaged";
         }
 
-        // Development mode is checked first: a loose registration is unsigned
-        // whatever the certificate its checkout would sign with.
         string kind = provenance.DevelopmentMode == true
             ? "Developer Mode loose-layout registration"
             : provenance.Origin switch
