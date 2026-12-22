@@ -69,9 +69,12 @@ public sealed class HostPathsTests
     [Fact]
     public void PackageFamilyNameIsAbsentWhenRunningUnpackaged()
     {
-        // The test host is never packaged, so this also proves that unpackaged
-        // is reported rather than thrown.
+        string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        HostPaths paths = HostPaths.Create();
+
         Assert.Null(PackageIdentity.TryGetPackageFamilyName());
+        Assert.Null(paths.PackageFamilyName);
+        Assert.Equal(Path.Combine(localAppData, "OpenClawGatewayMSIX"), paths.StateRoot);
     }
 
     [Fact]
