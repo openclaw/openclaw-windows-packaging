@@ -2,8 +2,6 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 
-// The windowless sign-in helper links this file so both executables append
-// to the same packaged log under the same cross-process write lock.
 #if OPENCLAW_GATEWAY_RECOVERY
 namespace OpenClaw.GatewayRecovery;
 #else
@@ -86,8 +84,6 @@ internal sealed class HostDiagnosticLog : IDisposable
                         "Timed out waiting to append to the diagnostic log.");
                 }
 
-                // A fresh setup deliberately clears the installation state
-                // root. Recreate the log directory before reopening the file.
                 Directory.CreateDirectory(System.IO.Path.GetDirectoryName(Path)!);
                 using var stream = new FileStream(
                     Path,
