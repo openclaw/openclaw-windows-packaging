@@ -315,7 +315,7 @@ public sealed class ProgramStartupTests : IDisposable
             Error = error
         };
 
-        int exitCode = await Program.RunAsync(["--version"], startup);
+        int exitCode = await Program.RunAsync(["--version"], startup).ConfigureAwait(true);
 
         Assert.Equal(0, exitCode);
         Assert.Single(
