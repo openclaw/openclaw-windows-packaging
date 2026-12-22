@@ -18,8 +18,6 @@ public sealed class OpenClawRuntimeEnvironmentTests
             @"C:\Users\agent\AppData\Local\OpenClawGatewayMSIX\agent-native\abc",
             result["OPENCLAW_NATIVE_STAGED_ROOT"]);
 
-        // Assigned over the agent's environment, so a value composed here would
-        // replace whatever the agent already set.
         Assert.False(result.ContainsKey("NODE_OPTIONS"));
     }
 
@@ -146,11 +144,13 @@ public sealed class OpenClawRuntimeEnvironmentTests
                 ["OPENCLAW_DIAGNOSTICS"] = "0",
                 ["OPENAI_API_KEY"] = "secret",
                 ["PATH"] = "sensitive",
+                ["CLAWCTL_PAYLOAD_PREWARM"] = "off",
             });
 
         Assert.Equal("0", result["OPENCLAW_DIAGNOSTICS"]);
         Assert.DoesNotContain("OPENAI_API_KEY", result.Keys);
         Assert.DoesNotContain("PATH", result.Keys);
+        Assert.DoesNotContain("CLAWCTL_PAYLOAD_PREWARM", result.Keys);
         Assert.Equal("external", result["OPENCLAW_SUPERVISOR_MODE"]);
     }
 
