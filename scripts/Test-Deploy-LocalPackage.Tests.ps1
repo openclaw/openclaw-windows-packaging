@@ -1315,6 +1315,11 @@ try {
             Join-Path $p.Root 'artifacts\local-package\patches\foo\x64\payloads'))
     ) 'Unregistering a patched identity did not retire only its deployment state.'
 
+    $atLimit = New-Fixture
+    $null = Invoke-Fixture $atLimit @{ Patch = 'ABCDEFGHIJKLMNO' }
+    Assert-True (@($atLimit.SetupPackageNames)[0] -ceq 'OpenClawFoundation.OpenClawGateway-abcdefghijklmno') `
+        'Setup did not receive the lowercase identity for a 15-character patch name.'
+
     foreach ($invalid in @('-foo', 'foo-', 'foo_bar', 'foo.bar', '..\foo', ('a' * 16))) {
         $bad = New-Fixture
         Assert-Fails { Invoke-Fixture $bad @{ Patch = $invalid } } 'Invalid -Patch'
