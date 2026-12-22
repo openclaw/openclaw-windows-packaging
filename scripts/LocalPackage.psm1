@@ -9,10 +9,6 @@ $script:ControlApplicationId = 'Control'
 function Get-LocalPackageIdentity {
     param([string]$Patch)
 
-    # Only an omitted -Patch selects the base identity. An explicitly empty
-    # value, such as an unset variable, must fail: falling back would let a
-    # caller who asked for a patch remove the base registration or, with
-    # -ReplaceExistingInstall, an installed release and its app data.
     if (-not $PSBoundParameters.ContainsKey('Patch')) {
         return [pscustomobject]@{
             Name = $script:PackageName
@@ -31,9 +27,6 @@ function Get-LocalPackageIdentity {
         )
     }
 
-    # The suffix becomes part of the package name, every execution alias, and
-    # a state directory. Package names are limited to 50 characters, which
-    # leaves 15 after the base name and separator.
     $normalized = $Patch.ToLowerInvariant()
     if ($normalized.Length -gt 15 -or
         $normalized -cnotmatch '^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$') {

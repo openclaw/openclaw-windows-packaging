@@ -122,9 +122,6 @@ $ErrorActionPreference = 'Stop'
 $repositoryRoot = Split-Path $PSScriptRoot -Parent
 Import-Module (Join-Path $PSScriptRoot 'LocalPackage.psm1') -Force
 
-# Forward -Patch and -Architecture only when they were supplied, so an
-# explicitly empty -Patch reaches the module's validation instead of silently
-# selecting the base, and the module owns the native-architecture default.
 $identityArguments = @{}
 if ($PSBoundParameters.ContainsKey('Patch')) { $identityArguments.Patch = $Patch }
 if ($PSBoundParameters.ContainsKey('Architecture')) { $identityArguments.Architecture = $Architecture }
