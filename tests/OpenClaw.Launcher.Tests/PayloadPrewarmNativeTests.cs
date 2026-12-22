@@ -5,9 +5,6 @@ namespace OpenClaw.Launcher.Tests;
 
 public sealed class PayloadPrewarmNativeTests
 {
-    // A caller such as Companion waits for EOF on setup's redirected output.
-    // The write end is inheritable, as a redirected standard handle is; if the
-    // detached worker inherited it, EOF would wait for the worker to exit.
     [Fact]
     public async Task ADetachedWorkerDoesNotHoldTheStartersInheritableOutputOpen()
     {
@@ -30,8 +27,6 @@ public sealed class PayloadPrewarmNativeTests
                 return text.ReadToEnd();
             });
 
-            // A blocked read never observes cancellation, so the wait is
-            // bounded outside it; killing the worker below releases the read.
             string text = await output.WaitAsync(TimeSpan.FromSeconds(30));
             Assert.Equal("{\"ok\":true}", text);
             using Process worker = Process.GetProcessById(workerId);
