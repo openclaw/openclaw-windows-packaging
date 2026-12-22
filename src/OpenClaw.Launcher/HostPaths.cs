@@ -130,9 +130,11 @@ internal static class PackageIdentity
             return null;
         }
 
-        // The head PACKAGE_INFO leads the buffer: UINT32 reserved, then UINT32
-        // flags. Only that value is read, so the string pointers that follow,
-        // which point into this buffer, are never dereferenced.
+        return PackageInfoHasDevelopmentMode(buffer);
+    }
+
+    internal static bool PackageInfoHasDevelopmentMode(byte[] buffer)
+    {
         uint flags = BinaryPrimitives.ReadUInt32LittleEndian(buffer.AsSpan(sizeof(uint)));
         return (flags & PackagePropertyDevelopmentMode) != 0;
     }
@@ -210,8 +212,6 @@ internal static class PackageIdentity
         [Out] byte[]? buffer,
         out uint count);
 
-    // The AppModel documentation places this export in kernelbase.dll;
-    // kernel32.dll does not forward it.
     [DllImport("kernelbase.dll", CharSet = CharSet.Unicode)]
     private static extern int GetStagedPackageOrigin(
         string packageFullName,

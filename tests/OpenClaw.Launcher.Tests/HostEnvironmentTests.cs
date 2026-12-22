@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 using OpenClaw.Launcher.Mxc;
 
@@ -153,6 +154,18 @@ public sealed class HostEnvironmentTests : IDisposable
                 null,
                 null)));
         Assert.Equal("unpackaged", HostEnvironment.DescribePackage(null));
+    }
+
+    [Theory]
+    [InlineData(0x00010000u, 0u, false)]
+    [InlineData(0u, 0x00010000u, true)]
+    [InlineData(0u, 1u, false)]
+    public void PackageDevelopmentModeUsesOnlyTheFlagsWord(uint reserved, uint flags, bool expected)
+    {
+        byte[] header = new byte[2 * sizeof(uint)];
+        BinaryPrimitives.WriteUInt32LittleEndian(header, reserved);
+        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(sizeof(uint)), flags);
+        Assert.Equal(expected, PackageIdentity.PackageInfoHasDevelopmentMode(header));
     }
 
     [Fact]
