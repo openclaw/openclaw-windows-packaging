@@ -16,6 +16,7 @@ $projectPath = Join-Path `
 $publishers = @(
     [string]$policy.publisher
     [string]$policy.sideloadPackageIdentity.publisher
+    'CN=Fixture%2CName, O=Example;Unit'
 )
 foreach ($publisher in $publishers) {
     if ([string]::IsNullOrWhiteSpace($publisher)) {
