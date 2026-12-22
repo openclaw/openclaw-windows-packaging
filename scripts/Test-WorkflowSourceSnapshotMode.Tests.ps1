@@ -66,8 +66,6 @@ Assert-Mode 'resolve' 'first attempt' { Invoke-Mode 1 }
 if ($global:SnapshotModeTest_calls.Count -ne 0) { throw 'The first attempt must resolve without reading run state.' }
 $script:checks++
 
-# Run 41113043368 (#219): a fork pull request run waited for approval, so
-# attempt 1 completed as action_required with no jobs and no artifact.
 Assert-Mode 'resolve' 'approved fork run after an approval-gated attempt' {
     Invoke-Mode 2 -Jobs @{ 1 = @(); 2 = $running }
 }
