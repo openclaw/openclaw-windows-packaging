@@ -7,8 +7,6 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-# A release is safe to package only when the Gateway and its same-origin
-# dashboard were emitted by the same OpenClaw build lifecycle.
 $distDirectory = Join-Path $OpenClawDirectory 'dist'
 $buildInfoPath = Join-Path $distDirectory 'build-info.json'
 $controlUiDirectory = Join-Path $distDirectory 'control-ui'
@@ -34,8 +32,6 @@ if ([string]::IsNullOrWhiteSpace($gatewayBuildId)) {
     throw "Gateway build identity is missing from '$buildInfoPath'."
 }
 
-# Vite writes the dashboard identity into the service worker so stale browser
-# assets can retire themselves when a new Gateway build is installed.
 $serviceWorker = Get-Content -LiteralPath $serviceWorkerPath -Raw
 $serviceWorkerMatch = [regex]::Match(
     $serviceWorker,
@@ -61,9 +57,6 @@ if (-not [string]::Equals(
     )
 }
 
-# Current builds put identity in the document before modules run, leaving
-# JavaScript assets immutable. A present but invalid marker must never fall
-# through to an unrelated matching string in a client bundle.
 $html = Get-Content -LiteralPath $documentPath -Raw
 if ([string]::IsNullOrWhiteSpace($html)) {
     throw 'Control UI document build identity cannot be checked in an empty document.'
@@ -72,8 +65,6 @@ $documentMarker = 'openclaw-control-ui-build-info'
 if ($html.Contains($documentMarker, [StringComparison]::Ordinal) -or
     $html.Contains('OPENCLAW_CONTROL_UI_BUILD_INFO', [StringComparison]::Ordinal)) {
     $markers = [regex]::Matches($html, [regex]::Escape($documentMarker))
-    # Match the producer's executable inline tag; type/src/nomodule or duplicate
-    # attributes can make matching child text inert or change its browser identity.
     $scripts = [regex]::Matches(
         $html,
         '(?s)<script data-cfasync="false" id="openclaw-control-ui-build-info">(?<body>.*?)</script>')
@@ -120,8 +111,6 @@ if ($html.Contains($documentMarker, [StringComparison]::Ordinal) -or
     }
 }
 else {
-    # Explicit upstream refs and older-version rollback can select builds that
-    # predate document identity. Preserve their original client-bundle check.
     $clientBundleContainsBuildId = @(
         Get-ChildItem -LiteralPath $assetsDirectory -Filter '*.js' -File -Recurse |
             Where-Object {

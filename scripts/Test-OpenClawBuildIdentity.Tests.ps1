@@ -90,16 +90,12 @@ function Assert-Fails {
 }
 
 try {
-    # A single OpenClaw build must emit one identity across all runtime and UI
-    # artifacts consumed by the packaged dashboard handshake.
     $matching = New-BuildFixture `
         -Name 'matching' `
         -GatewayBuildId 'release-build-a' `
         -ControlUiBuildId 'release-build-a'
     & $scriptPath -OpenClawDirectory $matching
 
-    # Current upstream builds read document-owned identity while retaining
-    # immutable JavaScript. The former bundle-only guard rejects this layout.
     $documentPrefix = '<script data-cfasync="false" id="openclaw-control-ui-build-info">'
     $assignment = 'globalThis.OPENCLAW_CONTROL_UI_BUILD_INFO='
     $validDocument = $documentPrefix + $assignment +
@@ -112,8 +108,6 @@ try {
         -DocumentScript $validDocument
     & $scriptPath -OpenClawDirectory $documentOwned
 
-    # Never accept a bad document through the historical bundle path. Every
-    # rejection fixture deliberately retains a matching identity in app.js.
     $invalidDocuments = @(
         @{ Name = 'malformed-json'; Json = '{broken' }
         @{ Name = 'json-null'; Json = 'null' }
@@ -183,8 +177,6 @@ try {
         & $scriptPath -OpenClawDirectory $missingLegacyIdentity
     }
 
-    # Missing UI identity is unsafe because packaging could not prove which
-    # dashboard build will connect to the Gateway.
     $missing = New-BuildFixture `
         -Name 'missing' `
         -GatewayBuildId 'release-build-a' `
@@ -193,8 +185,6 @@ try {
         & $scriptPath -OpenClawDirectory $missing
     }
 
-    # A separately rebuilt dashboard must fail even when both artifacts are
-    # otherwise complete, reproducing the release-only regression.
     $mismatched = New-BuildFixture `
         -Name 'mismatched' `
         -GatewayBuildId 'release-build-a' `
