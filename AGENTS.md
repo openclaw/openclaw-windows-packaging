@@ -47,7 +47,8 @@ The task defines scope and authorization; its chosen workflow owns execution, re
 - The MXC PackageReference and SDK own their runtime assets and native loading. Do not add packaging-side native resolvers, binary file-set checks, or per-binary pins/inventories. Retain the SDK API/version metadata and required redistribution notice.
 - Node archives, application inventories, metadata, package paths, lengths, and hashes are release trust inputs. Preserve safe unique paths, allowlists, integrity verification, and both architectures.
 - PowerShell scripts fail fast and check `$LASTEXITCODE` after native tools. Do not accept command success as a substitute for validating produced metadata, identity, inventory, or hashes.
-- Comments explain non-obvious ownership, lifecycle, ordering, platform, integrity, or cleanup constraints, not syntax.
+- Omit explanatory source comments. Express ownership and cleanup order in code, and test platform and integrity constraints through their observable results.
+- During comment cleanup, keep legal notices, shebangs, required compiler, type, lint, build and coverage directives, and comments read by a verified external tool. Preserve public documentation, runtime strings and test fixtures.
 
 ## Product and validation
 
