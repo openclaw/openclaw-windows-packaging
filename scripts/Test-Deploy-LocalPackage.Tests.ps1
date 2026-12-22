@@ -180,8 +180,6 @@ function New-Fixture {
                 $state.LauncherPublishes += $metadata.PackageVersion
             }
             if ($state.PublishFailure) { throw 'NativeAOT publish failed.' }
-            # Like MSBuild, every publish rewrites the project's intermediate
-            # and output directories, whether or not anything changed.
             $projectDirectory = Split-Path $project -Parent
             foreach ($buildOutput in @('bin', 'obj')) {
                 New-Item -Path (Join-Path $projectDirectory $buildOutput) -ItemType Directory -Force | Out-Null
@@ -190,10 +188,6 @@ function New-Fixture {
                     [guid]::NewGuid().ToString())
             }
             New-Item -Path $output -ItemType Directory -Force | Out-Null
-            # The binaries are a pure function of their inputs, as a real
-            # deterministic publish is: the project and protocol sources, the
-            # compile-time identity in metadata, and HostVersion, which models
-            # an input the deployment cannot see, such as an SDK update.
             $sources = @(
                 Get-Content -LiteralPath (Join-Path $projectDirectory 'Program.cs') -Raw
                 Get-Content -LiteralPath (
@@ -228,8 +222,6 @@ function New-Fixture {
         GetPackage = {
             param($name)
             $state.PackageQueries += $name
-            # Installed holds every registered identity, so a patched
-            # deployment can be observed beside the base package.
             return @($state.Installed) |
                 Where-Object { $null -ne $_ -and $_.Name -ceq $name } |
                 Select-Object -First 1
@@ -262,7 +254,6 @@ function New-Fixture {
                 Where-Object { $null -ne $_ -and $_.PackageFullName -eq $packageFullName } |
                 Select-Object -First 1
             if ($null -ne $removed -and $state.Profiles.ContainsKey($removed.PackageFamilyName)) {
-                # MXC-owned profiles do not survive package removal's app-data flag.
                 $profile = $state.Profiles[$removed.PackageFamilyName]
                 Remove-Item -LiteralPath $profile.Path -Recurse -Force
                 $state.Profiles.Remove($removed.PackageFamilyName)
@@ -301,7 +292,6 @@ function Invoke-Fixture {
 }
 
 try {
-    # Clean checkout to a registered package.
     $f = New-Fixture
     $first = Invoke-Fixture $f
     Assert-True ($first.Changed -and $f.Downloads -eq 1 -and $f.RuntimeDownloads -eq 1 -and
@@ -353,7 +343,6 @@ try {
     Assert-True ($m.Package.Identity.Version -eq $first.Version -and
         $m.Package.Identity.ProcessorArchitecture -eq 'x64') 'Manifest identity was not stamped.'
 
-    # Idempotent: nothing changed, nothing done, and no network.
     $f.Offline = $true
     $second = Invoke-Fixture $f
     Assert-True (-not $second.Changed) 'A no-change re-run reported work.'
@@ -402,9 +391,6 @@ try {
         $replacement.Removals[0] -eq $replacementFirst.PackageFullName
     ) 'Explicit replacement removed an unrelated registration.'
 
-    # A changed launcher must reach the registered package even when it changed
-    # through an input the deployment does not hash, such as an SDK update. The
-    # build inputs only predict the version; the published binaries decide.
     $f.Now = $f.Now.AddMinutes(5)
     $f.HostVersion = 2
     $publishedBefore = @($f.LauncherPublishes).Count
@@ -422,10 +408,6 @@ try {
             "$($forced.Version),$($changed.Version)"
     ) 'Binaries that changed with unchanged inputs were not verified, then rebuilt with the new version.'
 
-    # A changed deployment must publish the launcher once, with the version it
-    # registers: the package version is compiled in, so every extra publish
-    # is a full NativeAOT compile. Every change must still be deployed, and
-    # the next run must settle although each publish rewrites bin and obj.
     $sp = New-Fixture
     $spFirst = Invoke-Fixture $sp
     Assert-True ((@($sp.LauncherPublishes) -join ',') -eq $spFirst.Version) `
@@ -506,8 +488,6 @@ try {
         ) "An unchanged deployment after a $($edit.Name) change published the launcher with a new version."
     }
 
-    # Rebuilding a supplied payload in place changes the identity compiled into
-    # the launcher, so it is a changed input too.
     $pd = New-Fixture
     $pdPayload = Join-Path $testRoot "rebuilt supplied payload $([guid]::NewGuid().ToString('N'))"
     & $pd.WritePayload $pdPayload 'x64' 'supplied' '24.20.0'
@@ -525,8 +505,6 @@ try {
         $pd.PublishMetadata.PayloadVersion -eq '2026.9.5'
     ) 'A rebuilt supplied payload was not published once with its new identity.'
 
-    # A patched identity publishes once too, under its own identity and
-    # version, and leaves the base registration from the same checkout alone.
     $pp = New-Fixture
     $ppBase = Invoke-Fixture $pp
     $ppPatch = Invoke-Fixture $pp @{ Patch = 'foo' }
@@ -556,10 +534,6 @@ try {
         $ppBaseChanged.Changed -and [version]$ppBaseChanged.Version -gt [version]$ppBase.Version
     ) 'The base identity was reported current after the source it was built from changed.'
 
-    # A checkout that deployed before build-input fingerprints existed has a
-    # state record without one. Its first deployment must take the ordinary
-    # changed-deployment path, updating in place exactly as a source change does,
-    # and then settle.
     $delta = {
         param($state, $before)
         [pscustomobject]@{
@@ -621,7 +595,6 @@ try {
         $settledDelta.Registrations -eq 0 -and @($settledDelta.Removals).Count -eq 0
     ) 'The deployment after upgrading a prior state record did not settle.'
 
-    # Payload refresh replaces content and retires the old generation only on success.
     $f.Offline = $false
     $f.PayloadText = 'refreshed payload'
     $refreshed = Invoke-Fixture $f @{ RefreshPayload = $true }
@@ -631,7 +604,6 @@ try {
     $keptPayload = @(Get-ChildItem (Join-Path $f.Root 'artifacts\local-package\x64\payloads') -Directory).Count
     Assert-True ($keptPayload -eq 1) 'A successful refresh did not retire the superseded payload.'
 
-    # A refresh that fails to register must keep the previous payload selected.
     $f.PayloadText = 'never registered'
     $f.RegisterFailure = $true
     $selectionPath = Join-Path $f.Root 'artifacts\local-package\x64\payloads\current.json'
@@ -641,7 +613,6 @@ try {
     Assert-True ((Get-Content $selectionPath -Raw | ConvertFrom-Json).generation -eq $selectedBefore) 'A failed deployment left the unusable payload selected.'
     $f.RegisterFailure = $false
 
-    # Conflicting packaged install.
     $g = New-Fixture
     $g.Installed = [pscustomobject]@{
         Name = 'OpenClawFoundation.OpenClawGateway'
@@ -653,12 +624,8 @@ try {
     Assert-True ($g.Registrations -eq 0 -and @($g.Removals).Count -eq 0) 'A conflicting packaged install was touched without consent.'
     $replaced = Invoke-Fixture $g @{ ReplaceExistingInstall = $true }
     Assert-True ($g.Removals -contains 'OpenClawFoundation.OpenClawGateway_1.2.3.4_x64__pkg' -and $replaced.Changed) 'Explicit replacement did not remove the packaged install.'
-    # Removal happens first, so the dev build need not out-version the package it
-    # replaced; staying on 0.1.x keeps a later real release installable.
     Assert-True ([version]$replaced.Version -lt [version]'1.0.0.0') 'A replacement build should not claim a release-range version.'
 
-    # The legacy identity must be discovered by name before this checkout
-    # mutates the shared layout. Its removal always requires explicit consent.
     $legacyLoose = New-Fixture
     $legacyLayout = Join-Path (
         $legacyLoose.Root
@@ -708,7 +675,6 @@ try {
         $legacyPackaged.PreserveFlags -contains $false
     ) 'Explicit replacement did not remove the legacy packaged install.'
 
-    # Failure paths stop before registering.
     $h = New-Fixture
     $h.PublishFailure = $true
     Assert-Fails { Invoke-Fixture $h } 'publish failed'
@@ -737,8 +703,6 @@ try {
     $i.Offline = $true
     Assert-Fails { Invoke-Fixture $i } 'unavailable|cache'
 
-    # A cache selected before completion shipped must fail without disturbing
-    # its registration or selection, then recover through an explicit refresh.
     $upgrade = New-Fixture
     $upgradeDeployment = Invoke-Fixture $upgrade
     $upgradeSelectionPath = Join-Path (
@@ -776,10 +740,6 @@ try {
         -not (Test-Path -LiteralPath $upgradePayload)
     ) 'Successful recovery did not select the replacement and retire the old payload.'
 
-    # An MSIX composition owns a checkout-wide lock, composes the latest
-    # successful payload by default, and downloads only a run its cache lacks.
-    # A payload becomes the cached selection only after the composer accepts
-    # it, so a rejected or interrupted download never becomes the default.
     $mc = New-Fixture
     $mc.Composed = @()
     $mc.ComposeFailure = $false
@@ -824,9 +784,6 @@ try {
         @(Get-ChildItem -LiteralPath $msixCache -Directory).Count -eq 1
     ) 'An accepted newer payload did not retire the superseded generation.'
 
-    # A pinned run the cache holds needs no GitHub. Without a pin, an
-    # unreachable GitHub fails and names that path instead of silently
-    # composing a cached payload that may be stale.
     $mc.Offline = $true
     & $composeMsix @{ PayloadRunId = [long]501 }
     Assert-True (
@@ -839,8 +796,6 @@ try {
     ) 'An unreachable GitHub fell back to composing the cached payload.'
     $mc.Offline = $false
 
-    # A payload the composer rejects must not become the cached selection, or
-    # every later composition would repeat the failure.
     $mc.RunId = [long]502
     $mc.PayloadText = 'rejected payload'
     $mc.ComposeFailure = $true
@@ -878,9 +833,6 @@ try {
         (@(Get-ChildItem -LiteralPath $msixCache -Directory).FullName -join '|') -eq $mcRefreshed
     ) 'An interrupted download was composed, selected, or left beside the cached payload.'
 
-    # A run killed mid-download leaves its generation behind without selecting
-    # it. The next run, holding the checkout, reclaims it instead of letting
-    # abandoned payloads accumulate, and leaves anything it did not create.
     $abandoned = Join-Path $msixCache "503-$([guid]::NewGuid().ToString('N'))"
     & $mc.WritePayload $abandoned 'x64' 'abandoned download' '24.20.0'
     $unrelated = Join-Path $msixCache 'not-a-generation'
@@ -893,8 +845,6 @@ try {
         @($mc.Composed)[-1] -eq $mcRefreshed -and (& $selectedRun) -eq 502
     ) 'An abandoned generation was not reclaimed, or the sweep touched what it did not create.'
     Remove-Item -LiteralPath $unrelated
-    # Runs in one checkout share content\openclaw and this cache, so a second
-    # run fails before touching either while the first holds the checkout.
     $mc.RunId = [long]503
     $downloadsBefore = $mc.Downloads
     $lockPath = Join-Path $mc.Root 'artifacts\local-msix\.lock'
@@ -916,7 +866,6 @@ try {
     }
     finally { $held.Dispose() }
 
-    # A supplied payload is composed in place without GitHub or the cache.
     $mc.Offline = $true
     & $composeMsix @{ PayloadDirectory = $suppliedPayload }
     Assert-True (
@@ -928,8 +877,6 @@ try {
     Assert-Fails { & $composeMsix @{ PayloadDirectory = $suppliedPayload; PayloadRunId = [long]7 } } 'cannot be combined'
     Assert-Fails { & $composeMsix @{ PayloadRunId = [long]-1 } } 'positive workflow run'
 
-    # Payloads are architecture-specific, so arm64 composes from its own cache
-    # and never from, or over, the x64 selection.
     $mc.PayloadText = 'arm64 payload'
     & $composeMsix @{ Architecture = 'arm64' }
     $arm64Metadata = Get-Content -LiteralPath (Join-Path @($mc.Composed)[-1] 'payload-metadata.json') -Raw |
@@ -941,9 +888,6 @@ try {
         (@(Get-ChildItem -LiteralPath $msixCache -Directory).FullName -join '|') -eq $mcRefreshed
     ) 'An arm64 composition used or changed the x64 payload cache.'
 
-    # A first download killed before anything was selected leaves a generation
-    # and no current.json. The next successful run must still reclaim it, as
-    # must a refresh that replaces a selection too damaged to name its payload.
     $cold = New-Fixture
     $coldCache = Join-Path $cold.Root 'artifacts\local-msix\payloads\x64'
     $coldOrphan = Join-Path $coldCache "500-$([guid]::NewGuid().ToString('N'))"
@@ -987,7 +931,6 @@ try {
             [IO.Path]::GetFileName(@($coldComposed)[-1])
     ) 'Refreshing an unreadable selection left the payload it could no longer name.'
 
-    # Argument guards.
     $j = New-Fixture
     $external = Join-Path $testRoot 'supplied payload with spaces'
     & $j.WritePayload $external 'x64' 'supplied' '24.20.0'
@@ -1173,7 +1116,6 @@ try {
         Invoke-LocalPackageDeployment -RepositoryRoot $j.Root -Operations @{ Preflight = 'not a scriptblock' }
     } 'Unknown or invalid local package operation adapter'
 
-    # Unregister.
     $k = New-Fixture
     $deployed = Invoke-Fixture $k
     Remove-LocalPackageRegistration -RepositoryRoot $k.Root -Operations $k.Operations
@@ -1223,16 +1165,13 @@ try {
         ))
     ) 'Unregister did not safely remove the owned legacy loose registration.'
 
-    # Version selection.
     Assert-True ((Get-LocalPackageNextVersion -InstalledVersion '2026.1.0.65535' -Now ([datetime]'2026-09-14')) -eq '2026.1.1.0') 'Revision rollover failed.'
-    # Local versions also stamp the launcher AssemblyVersion, which rejects 65535 components.
     Assert-True ((Get-LocalPackageNextVersion -InstalledVersion '2026.1.0.65534' -Now ([datetime]'2026-09-14')) -eq '2026.1.1.0') 'Increment produced an assembly-invalid revision.'
     Assert-True ((Get-LocalPackageNextVersion -InstalledVersion '2026.1.65535.3' -Now ([datetime]'2026-09-14')) -eq '2026.2.0.0') 'Increment kept an assembly-invalid build component.'
     $timeVersion = [version](Get-LocalPackageNextVersion -Now ([datetime]'2026-09-14 18:12:15'))
     Assert-True ($timeVersion.Revision -lt 65535 -and $timeVersion.Build -lt 65535) "Time-based version '$timeVersion' is not a valid assembly version."
     Assert-Fails { Get-LocalPackageNextVersion -InstalledVersion '65535.65535.65535.65535' } 'version space is exhausted'
     Assert-Fails { Get-LocalPackageNextVersion -InstalledVersion '1.2.3' } 'Invalid MSIX version'
-    # A failed or skipped setup must not be recorded as a complete deployment.
     $s = New-Fixture
     $s.SetupFailure = $true
     Assert-Fails { Invoke-Fixture $s } 'clawctl setup failed'
@@ -1248,7 +1187,6 @@ try {
     $afterSkip = Invoke-Fixture $sk
     Assert-True ($afterSkip.Changed -and $sk.Setups -eq 1) 'A run after -SkipSetup did not complete the setup it skipped.'
 
-    # A damaged live layout must not be reported as up to date.
     foreach ($break in @('openclaw.exe', 'Images', 'app', 'runtime', 'node\native-redirect.mjs')) {
         $d = New-Fixture
         $deployed = Invoke-Fixture $d
@@ -1268,7 +1206,6 @@ try {
     Assert-True ((Get-Content -LiteralPath $redirectScript -Raw) -eq 'fixture redirect') `
         'A modified redirect script was not repaired.'
 
-    # The layout runtime copy is replaced, not trusted by name.
     $c = New-Fixture
     $cDeployed = Invoke-Fixture $c
     $archive = Get-ChildItem (Join-Path $cDeployed.LayoutDirectory 'runtime') -File | Select-Object -First 1
@@ -1277,7 +1214,6 @@ try {
     Invoke-Fixture $c | Out-Null
     Assert-True ((Get-Content $archive.FullName -Raw) -ne 'truncated') 'A corrupt layout runtime archive survived redeployment.'
 
-    # A development registration owned by another location is not taken over.
     $o = New-Fixture
     $o.Installed = [pscustomobject]@{
         Name = 'OpenClawFoundation.OpenClawGateway'
@@ -1294,9 +1230,6 @@ try {
     $takenOver = Invoke-Fixture $o @{ ReplaceExistingInstall = $true }
     Assert-True ($takenOver.Changed) 'Explicit take-over did not register.'
 
-    # A foreign registration whose version matches this checkout's retained
-    # state satisfies every other up-to-date condition, so only an ownership
-    # check stops the short circuit from silently skipping the takeover.
     $fo = New-Fixture
     $mine = Invoke-Fixture $fo
     $foreignLayout = Join-Path $testRoot 'other checkout layout'
@@ -1320,10 +1253,6 @@ try {
         [IO.Path]::GetFullPath($mine.LayoutDirectory).TrimEnd('\')
     ) 'The aliases still resolve to the other checkout after take-over.'
 
-
-    # A patched identity registers beside the base package under its own name,
-    # aliases, display name, and state root. Base and legacy registrations that
-    # would block a base deployment are neither consulted nor disturbed.
     $p = New-Fixture
     $p.Installed = @(
         [pscustomobject]@{
@@ -1386,8 +1315,6 @@ try {
             Join-Path $p.Root 'artifacts\local-package\patches\foo\x64\payloads'))
     ) 'Unregistering a patched identity did not retire only its deployment state.'
 
-    # A suffix becomes a package name, alias, and path segment, so anything
-    # outside that shared alphabet fails before any state changes.
     foreach ($invalid in @('-foo', 'foo-', 'foo_bar', 'foo.bar', '..\foo', ('a' * 16))) {
         $bad = New-Fixture
         Assert-Fails { Invoke-Fixture $bad @{ Patch = $invalid } } 'Invalid -Patch'
@@ -1401,10 +1328,6 @@ try {
         ) "An invalid -Patch '$invalid' changed state before it was rejected."
     }
 
-    # An explicitly empty -Patch, such as an unset variable, must fail rather
-    # than fall back to the base identity. Falling back would let deploy with
-    # -ReplaceExistingInstall remove an installed release and its app data,
-    # and let -Unregister remove this checkout's base loose registration.
     foreach ($empty in @('', $null, ' ')) {
         $packaged = New-Fixture
         $packaged.Installed = @(
@@ -1443,7 +1366,6 @@ try {
         ) "An empty -Patch '$empty' unregistered the base loose registration."
     }
 
-    # An alias the patch cannot rename would collide with the base command.
     $extraAlias = New-Fixture
     $extraManifest = Join-Path $extraAlias.Root 'src\OpenClaw.Launcher\Package.appxmanifest'
     [IO.File]::WriteAllText($extraManifest, (
@@ -1453,7 +1375,6 @@ try {
     Assert-Fails { Invoke-Fixture $extraAlias @{ Patch = 'foo' } } 'cannot rename: claw\.exe'
     Assert-True ($extraAlias.Registrations -eq 0) 'A patched layout with an unrenamed alias was registered.'
 
-    # An omitted -Architecture follows the device; an explicit one wins.
     $localPackageModule = Get-Module LocalPackage
     Assert-True ((& $localPackageModule {
         ConvertTo-LocalPackageArchitecture ([Runtime.InteropServices.Architecture]::X64)
@@ -1503,8 +1424,6 @@ try {
     Assert-Fails { Invoke-Fixture $unsupported } 'unsupported value: x86'
     Assert-True ($unsupported.Registrations -eq 0) 'An unsupported native architecture was deployed.'
 
-    # A registration of this checkout's other architecture names the fix
-    # instead of reporting the checkout as a foreign owner.
     $crossArchitecture = New-Fixture
     $crossArchitectureDeployed = Invoke-Fixture $crossArchitecture @{ Architecture = 'x64' }
     $crossArchitecture.Operations.NativeArchitecture = { 'arm64' }
