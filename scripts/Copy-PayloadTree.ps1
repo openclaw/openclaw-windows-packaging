@@ -1,10 +1,3 @@
-# Replaces Destination with a copy of an expanded payload tree.
-# Copy-Item takes minutes for the ~38,000-file OpenClaw tree; robocopy's
-# multithreaded copy takes seconds. robocopy /XJ silently skips links rather
-# than failing, so a link below the source is rejected up front. An existing
-# destination is removed first so robocopy never merges into or skips
-# "unchanged" stale content, and paths that overlap after resolving links are
-# refused before anything is removed, so the source is never modified.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)]
@@ -16,7 +9,6 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-# robocopy reports a successful copy with exit code 1.
 $PSNativeCommandUseErrorActionPreference = $false
 
 function Resolve-CopyPath {
@@ -29,7 +21,6 @@ function Resolve-CopyPath {
         [IO.Path]::GetFullPath(
             $Path,
             (Get-Location -PSProvider FileSystem).ProviderPath))
-    # Never copy a whole drive or remove a drive root as a destination.
     if ([string]::Equals(
             $fullPath,
             [IO.Path]::TrimEndingDirectorySeparator(
@@ -41,8 +32,6 @@ function Resolve-CopyPath {
 }
 
 function Resolve-PhysicalPath {
-    # Follows every link along the path, so a junctioned parent or a linked
-    # source root cannot disguise overlapping directories.
     param(
         [Parameter(Mandatory)]
         [string]$Path
@@ -118,15 +107,10 @@ if ($null -ne $existingDestination) {
     if ($existingDestination -isnot [IO.DirectoryInfo]) {
         throw "The payload copy destination is not a directory: $destinationPath"
     }
-    # Neither removal follows links inside the destination; a linked
-    # destination root is removed as a link.
     try {
         [IO.Directory]::Delete($destinationPath, $true)
     }
     catch [UnauthorizedAccessException], [IO.IOException] {
-        # Directory.Delete refuses read-only files and, depending on the
-        # Windows version, fails after unlinking a nested junction;
-        # Remove-Item -Force finishes either removal.
         Remove-Item -LiteralPath $destinationPath -Recurse -Force
     }
 }
@@ -140,9 +124,6 @@ $robocopyOutput = @(
 $exitCode = $LASTEXITCODE
 $stopwatch.Stop()
 
-# robocopy exit codes are flags: 1 copied, 2 extra, 4 mismatched, 8 failed,
-# 16 fatal. The destination is always new, so only 0 (empty source) and 1 are
-# a complete copy; extra or mismatched entries mean it changed during the copy.
 if ($exitCode -notin 0, 1) {
     $details = @(
         $robocopyOutput |
