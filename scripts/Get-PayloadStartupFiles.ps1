@@ -7,17 +7,6 @@ param(
     [int]$MaximumFiles = 8000
 )
 
-# Approximates the payload files the Gateway reaches at startup, so that
-# `clawctl setup` can read them once in the background and let on-access
-# antivirus scan them before the first Gateway start. The list is a best-effort
-# prewarm hint, not an inventory: it follows static `import`/`export ... from`,
-# literal `import()`, and literal `require()` specifiers from openclaw.mjs, then
-# from each bundled extension's index file. Computed specifiers, conditional
-# runtime paths, and filesystem plugin discovery beyond those index files are
-# not followed, and literal imports that are deferred at runtime are included.
-# Output order is breadth-first, so truncation at -MaximumFiles keeps the files
-# closest to the entry point.
-
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
@@ -259,7 +248,6 @@ function Resolve-Specifier {
         $directory = [IO.Path]::GetDirectoryName($directory)
     }
     if ($null -eq $packageDirectory) {
-        # Node.js built-ins and missing optional dependencies both land here.
         return @()
     }
 
@@ -332,8 +320,6 @@ function Invoke-Walk {
 Add-StartupFile -Path ([IO.Path]::GetFullPath($entryPoint))
 Invoke-Walk
 
-# Bundled extensions are found by directory discovery rather than imports, so
-# their index files are seeded after the entry point's closure.
 $extensionsRoot = Join-Path $applicationRoot 'dist\extensions'
 if (Test-Path -LiteralPath $extensionsRoot -PathType Container) {
     foreach ($extensionDirectory in Get-ChildItem -LiteralPath $extensionsRoot -Directory | Sort-Object Name) {
