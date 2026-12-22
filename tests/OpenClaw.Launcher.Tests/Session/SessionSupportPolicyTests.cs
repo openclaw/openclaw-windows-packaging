@@ -39,8 +39,6 @@ public sealed class SessionSupportPolicyTests
     [Fact]
     public void UndeterminableSupportIsAttemptedRatherThanRefused()
     {
-        // Nothing was measured, so refusing would deny a machine that may well
-        // work. The backend's own error is the honest verdict.
         SessionSupportPolicy.EnsureSupported(
             PackageFamilyName,
             Ready(
@@ -61,9 +59,6 @@ public sealed class SessionSupportPolicyTests
         AssertRecommendsNewerWindows(exception);
     }
 
-    // The probe's activation is refused for a non-interactive logon (SSH,
-    // remoting) on a fully supported build; "install a newer Windows" sent
-    // users chasing updates they already had.
     [Fact]
     public void ProbeUnavailableFromANonInteractiveLogonNamesTheLogonNotTheBuild()
     {
