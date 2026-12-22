@@ -158,8 +158,6 @@ internal sealed class WindowsInvocationJob : IInvocationLifetime
         }
         if (_stopping.WaitOne(0) || _completed.WaitOne(0))
         {
-            // Completion/cancellation can precede the native spawn return.
-            // Resume the latched stop now that a coordinator is owned.
             RequestStop();
         }
     }
@@ -195,8 +193,6 @@ internal sealed class WindowsInvocationJob : IInvocationLifetime
             throw Failure("open the invocation stop event");
         }
         using var stopping = new EventWaitHandle(false, EventResetMode.ManualReset) { SafeWaitHandle = handle };
-        // A cancelled spawn can arrive after an empty job was terminated.
-        // Joining first, then checking the latched event closes that race.
         if (stopping.WaitOne(0))
         {
             throw new InvalidOperationException("The invocation was stopped before its workload started.");
