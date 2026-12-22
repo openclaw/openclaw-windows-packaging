@@ -28,9 +28,11 @@ public sealed class HostOptionsTests : IDisposable
     [Fact]
     public void ParseReportsMissingPackagedApplication()
     {
+        Directory.CreateDirectory(Path.Combine(_testDirectory, "app"));
         HostOptions options = HostOptions.Parse([], _testDirectory);
 
         Assert.Null(options.PackagedApplicationDirectory);
+        Assert.Throws<FileNotFoundException>(() => options.RequirePackagedApplicationDirectory());
         Assert.Null(options.PackagedNodeArchivePath);
         Assert.Empty(options.OpenClawArguments);
     }
