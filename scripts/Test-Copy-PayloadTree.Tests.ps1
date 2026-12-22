@@ -5,7 +5,6 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $scriptPath = Join-Path $PSScriptRoot 'Copy-PayloadTree.ps1'
-# The space in the fixture root exercises robocopy argument quoting.
 $testRoot = Join-Path ([IO.Path]::GetTempPath()) (
     "openclaw payload-copy-$([guid]::NewGuid().ToString('N'))"
 )
@@ -156,8 +155,6 @@ try {
     New-SourceTree -Path $source
     $sourceInventory = @(Get-TreeInventory -Path $source)
 
-    # A faithful copy keeps every file, including hidden, read-only, Unicode,
-    # and long-path entries, with its bytes, attributes, and timestamps.
     $copy = Join-Path $testRoot 'content\openclaw\app'
     $copyOutput = @(& $scriptPath -Source $source -Destination $copy 6>&1)
     Assert-TreeEquals `
@@ -183,9 +180,6 @@ try {
         throw 'An empty source did not produce an empty destination.'
     }
 
-    # An existing destination is replaced, not merged: stale files disappear,
-    # and a same-size, same-timestamp file with different content is rewritten.
-    # Removing it must not follow a junction out of the destination.
     $staleDestination = Join-Path $testRoot 'stale-destination'
     $staleOutside = Join-Path $testRoot 'stale-outside'
     $staleOutsideInventory = New-OutsideDirectory -Path $staleOutside
@@ -207,7 +201,6 @@ try {
         -Path $staleOutside `
         -Reason 'Replacing a destination changed a junction target'
 
-    # Read-only files in an existing destination do not block replacement.
     $readOnlyDestination = Join-Path $testRoot 'read-only-destination'
     $readOnlyOutside = Join-Path $testRoot 'read-only-outside'
     $readOnlyOutsideInventory = New-OutsideDirectory -Path $readOnlyOutside
@@ -223,8 +216,6 @@ try {
         -Path $readOnlyOutside `
         -Reason 'Replacing a read-only destination changed a junction target'
 
-    # A destination that is itself a junction is replaced by a real directory;
-    # the junction target keeps its content.
     $linkedDestination = Join-Path $testRoot 'linked-destination'
     $linkedOutside = Join-Path $testRoot 'linked-outside'
     $linkedOutsideInventory = New-OutsideDirectory -Path $linkedOutside
@@ -242,8 +233,6 @@ try {
         -Path $linkedOutside `
         -Reason 'Replacing a linked destination changed its target'
 
-    # robocopy /XJ would silently drop a link, so a link below the source
-    # fails before the existing destination is touched.
     $linkedSource = Join-Path $testRoot 'linked-source'
     New-SourceTree -Path $linkedSource
     $linkedSourceOutside = Join-Path $testRoot 'linked-source-outside'
@@ -261,9 +250,6 @@ try {
         -Path $untouchedDestination `
         -Reason 'A rejected source changed the existing destination'
 
-    # Overlapping paths are refused before anything is removed, including
-    # overlap that only appears after resolving a junctioned parent or a
-    # linked source root.
     $aliasRoot = Join-Path $testRoot 'alias'
     New-Junction -Path $aliasRoot -Target (Join-Path $testRoot 'source')
     $linkedApplication = Join-Path $testRoot 'linked-application'
@@ -289,7 +275,6 @@ try {
         -Path $copy `
         -Reason 'A refused copy through a linked source root changed its target'
 
-    # robocopy failures are reported with its exit code and error text.
     $lockedFile = [IO.File]::Open(
         (Join-Path $source 'package.json'),
         [IO.FileMode]::Open,
@@ -299,7 +284,6 @@ try {
         Assert-Fails -MessagePattern '(?s)exit code (8|9|1\d).*0x00000020' -Action {
             & $scriptPath -Source $source -Destination (Join-Path $testRoot 'locked-copy')
         }
-        # The expected robocopy failure must not become this suite's exit code.
         $global:LASTEXITCODE = 0
     }
     finally {
@@ -321,7 +305,6 @@ try {
         throw 'A refused file destination was changed.'
     }
 
-    # An unused drive letter keeps a regression from reaching a real drive.
     $usedDriveLetters = @([IO.DriveInfo]::GetDrives() | ForEach-Object { $_.Name[0] })
     $unusedDriveLetter = @(
         [char[]]'QRSTUVWXYZJKLMNOP' |
