@@ -209,7 +209,7 @@ dotnet publish .\src\Nope\Nope.csproj
     $result = Invoke-Checker $nestedLink
     Assert-True ($result.ExitCode -eq 1) 'A broken nested relative link must fail.'
     Assert-Contains $result.Output 'docs/index.md:3 [relative-link]' 'Broken nested relative link line was wrong.'
-    Assert-True (-not $result.Output.Contains("Untracked repository path reference 'docs/target.md'.", [StringComparison]::Ordinal)) 'A valid document-relative link was checked from the repository root.'
+    Assert-True (-not $result.Output.Contains("docs/index.md:2 [relative-link]", [StringComparison]::Ordinal)) 'A valid document-relative link was checked from the repository root.'
 
     $anchors = New-Fixture 'anchors'
     Write-FixtureFile $anchors 'README.md' @'
@@ -269,6 +269,4 @@ finally {
 }
 
 Write-Host 'Documentation reference tests passed.'
-# The non-git case leaves a failing native exit code behind, and the GitHub
-# Actions pwsh step exits with $LASTEXITCODE.
 exit 0

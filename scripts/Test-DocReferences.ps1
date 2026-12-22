@@ -9,7 +9,6 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $IgnoredPathPrefixes = @(
-    # README.md references this action from the upstream openclaw/openclaw repository.
     '.github/actions/'
 )
 
@@ -68,8 +67,6 @@ function Test-InScopeToken {
         }
     }
 
-    # Bare filenames are ambiguous prose or generated-artifact references; only
-    # directory-qualified repository paths can be validated without guessing.
     if ($Token -match '^(?:src|tests|scripts|docs|hooks|plugins|\.github)/') {
         return $true
     }
@@ -229,10 +226,6 @@ foreach ($markdownFile in $markdownFiles) {
             $targetFile = $markdownFile
             if (-not [string]::IsNullOrEmpty($pathPart)) {
                 $relativePath = $pathPart -replace '\\', '/'
-                # GetRelativePath normalizes both paths the same way; GetFullPath
-                # alone expands 8.3 short names (for example RUNNER~1 on hosted
-                # runners) that the resolved root keeps, so slicing by the
-                # root's length misreads valid targets.
                 $targetFile = [IO.Path]::GetRelativePath(
                     $RepositoryRoot,
                     (Join-Path (Split-Path -Parent $fullPath) $relativePath)
