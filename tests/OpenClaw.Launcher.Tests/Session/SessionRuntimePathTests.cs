@@ -11,8 +11,6 @@ public sealed class SessionRuntimePathTests
     private const string Runtime =
         @"C:\Users\agent\AppData\Local\OpenClaw\NodeJS\node-v24.15.0-win-x64";
 
-    // The whole point is precedence. Appended, a machine-wide Node.js keeps
-    // winning for anything that resolves `node` by name.
     [Fact]
     public void TheRuntimeComesFirst()
     {
@@ -23,7 +21,6 @@ public sealed class SessionRuntimePathTests
         Assert.Contains(@"C:\Program Files\nodejs", result, StringComparison.Ordinal);
     }
 
-    // Setup is idempotent, so re-running it must not grow the value every time.
     [Fact]
     public void RepeatedInstallsDoNotAccumulateEntries()
     {
@@ -33,9 +30,6 @@ public sealed class SessionRuntimePathTests
         Assert.Equal(once, twice);
     }
 
-    // A package upgrade installs a new version beside the old one. Leaving the
-    // old directory on PATH would keep resolving the runtime the installation
-    // no longer supports.
     [Fact]
     public void APreviousRuntimeVersionIsRemoved()
     {
@@ -50,8 +44,6 @@ public sealed class SessionRuntimePathTests
         Assert.Contains(@"C:\Windows\system32", result, StringComparison.Ordinal);
     }
 
-    // An unrelated directory that merely looks similar must survive: this runs
-    // against a real account's PATH, not a fixture.
     [Fact]
     public void UnrelatedEntriesAreLeftAlone()
     {
@@ -62,15 +54,12 @@ public sealed class SessionRuntimePathTests
         Assert.Contains(@"C:\Windows", result, StringComparison.Ordinal);
     }
 
-    // An empty value is the normal first-run case for a fresh profile.
     [Fact]
     public void AnEmptyPathBecomesJustTheRuntime()
     {
         Assert.Equal(Runtime, SessionRuntimeInstaller.BuildPath(string.Empty, Runtime));
     }
 
-    // Only the guest can resolve the child's PATH, because the host never sees
-    // the agent account's environment.
     [Fact]
     public void ALaunchPutsTheRuntimeAheadOfTheInheritedPath()
     {
@@ -124,8 +113,6 @@ public sealed class SessionRuntimePathTests
         Assert.Equal("--import file:///C:/p/r.mjs", startInfo.Environment["NODE_OPTIONS"]);
     }
 
-    // A package that stages nothing must leave the agent's value untouched
-    // rather than blanking it.
     [Fact]
     public void ALaunchWithoutASuffixLeavesTheAgentsNodeOptionsAlone()
     {
