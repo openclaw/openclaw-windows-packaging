@@ -198,8 +198,6 @@ internal sealed class MxcSdkSessionClient : IMxcSessionClient
             InvalidOperationException or TimeoutException or IOException or MxcException or Sdk.MxcException or
             Session.SessionException)
         {
-            // A failed drain must remain a failure, but its pipe joins must not
-            // wait forever for an unconfirmed writer to disappear.
             try
             {
                 outputCloser?.Close();
@@ -282,8 +280,6 @@ internal sealed class MxcSdkSessionClient : IMxcSessionClient
             resize = terminalProcess is null ? Task.CompletedTask :
                 _stdio.WatchSizeAsync(terminalProcess.Resize, relays.Token);
             wait = TranslateAsync(() => process.WaitAsync(CancellationToken.None));
-            // Relay failures must interrupt the workload, not disappear while
-            // an unrelated native wait keeps the command running.
             var pending = new List<Task> { wait, stdout, stderr, input, resize };
             while (!wait.IsCompleted)
             {
@@ -368,8 +364,6 @@ internal sealed class MxcSdkSessionClient : IMxcSessionClient
     private Task<T> InvokeAsync<T>(Func<T> operation, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        // Dispatched native calls cannot be interrupted. Await spawn/provision
-        // so their newly created handle/identity is never lost to cancellation.
         return Task.Run(() => Translate(_runtime, () =>
         {
             return operation();

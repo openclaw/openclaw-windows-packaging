@@ -182,7 +182,6 @@ internal sealed record MxcProvisionResult(
 internal sealed record MxcExecutionRequest(string CommandLine)
 {
     public Action? ProcessCreated { get; init; }
-    // Release invocation-owned descendants before joining inherited output EOF.
     public Action? ForegroundExited { get; init; }
     public Action? CancelInvocation { get; init; }
 }
