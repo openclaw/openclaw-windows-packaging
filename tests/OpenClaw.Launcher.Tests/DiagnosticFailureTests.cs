@@ -22,8 +22,6 @@ public sealed class DiagnosticFailureTests
             DiagnosticFailure.Describe(exception));
     }
 
-    // An unrecognized code is exactly the case where the verbatim backend
-    // code is the only record of what the runtime said.
     [Fact]
     public void AnUnclassifiedBackendCodeIsKeptVerbatim()
     {
@@ -68,8 +66,6 @@ public sealed class DiagnosticFailureTests
             DiagnosticFailure.Describe(exception));
     }
 
-    // Wrapping for the user's benefit must not hide the cause from the log:
-    // "the helper has not been staged" is actionable only with its reason.
     [Fact]
     public void EveryInnerCauseIsDescribedInOrder()
     {
@@ -111,8 +107,6 @@ public sealed class DiagnosticFailureTests
         Assert.Equal("InvalidOperationException: first line second line", description);
     }
 
-    // Messages carry guest-written text, so a terminal escape or a stray
-    // control character must not reach the log either.
     [Fact]
     public void ControlCharactersInAMessageAreCollapsed()
     {
@@ -179,8 +173,6 @@ public sealed class DiagnosticFailureTests
             DiagnosticFailure.DescribeWithStackTrace(exception));
     }
 
-    // Fresh setup reports a cleanup failure and a restore failure together; the
-    // second one's throw site must not be lost behind the first.
     [Fact]
     public void EveryAggregatedCauseKeepsItsThrowSite()
     {
@@ -190,8 +182,9 @@ public sealed class DiagnosticFailureTests
 
         string description = DiagnosticFailure.DescribeWithStackTrace(exception);
 
-        Assert.Contains(nameof(ThrowCleanup), description, StringComparison.Ordinal);
-        Assert.Contains(nameof(ThrowRestore), description, StringComparison.Ordinal);
+        int cleanupFrame = description.IndexOf(nameof(ThrowCleanup), StringComparison.Ordinal);
+        int restoreFrame = description.IndexOf(nameof(ThrowRestore), StringComparison.Ordinal);
+        Assert.True(cleanupFrame >= 0 && cleanupFrame < restoreFrame, description);
     }
 
     private static IOException Capture(Action action)
@@ -214,7 +207,6 @@ public sealed class DiagnosticFailureTests
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void ThrowRestore() => throw new IOException("restore failed");
 
-    // Kept out of line so both throw sites appear as their own frames.
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void ThrowWrapped()
     {
