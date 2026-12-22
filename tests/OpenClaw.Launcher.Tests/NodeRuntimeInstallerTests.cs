@@ -183,10 +183,12 @@ public sealed class NodeRuntimeInstallerTests : IDisposable
     {
         string first = Path.Combine(_testDirectory, "first");
         string second = Path.Combine(_testDirectory, "second");
+        string sameDirectory = Path.Combine(_testDirectory, ".", "first");
         string name = NodeRuntimeInstaller.GetInstallMutexName(first);
 
         Assert.StartsWith("Global\\", name, StringComparison.Ordinal);
         Assert.Equal(name, NodeRuntimeInstaller.GetInstallMutexName(first.ToUpperInvariant()));
+        Assert.Equal(name, NodeRuntimeInstaller.GetInstallMutexName(sameDirectory));
         Assert.NotEqual(name, NodeRuntimeInstaller.GetInstallMutexName(second));
     }
 
