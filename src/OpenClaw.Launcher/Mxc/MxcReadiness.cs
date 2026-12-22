@@ -173,10 +173,6 @@ internal static class MxcReadiness
             {
                 throw;
             }
-
-            // A host detector that cannot run is a readiness gap, not a reason
-            // to fail setup, so any other launch failure degrades to the build
-            // check rather than propagating.
             catch (Exception exception)
             {
                 probeFailure = exception.Message;
