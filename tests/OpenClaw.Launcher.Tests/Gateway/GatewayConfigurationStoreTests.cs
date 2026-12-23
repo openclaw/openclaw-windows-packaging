@@ -62,14 +62,16 @@ public sealed class GatewayConfigurationStoreTests : IDisposable
     [InlineData("http")]
     public void AnUnusableOverrideIsRefusedRatherThanIgnored(string value)
     {
-        Store.Write(new GatewayLaunchConfiguration { Port = 9100 });
+        string? ReadEnvironment(string name) =>
+            name == GatewayConfigurationStore.PortVariable ? value : null;
 
-        Assert.Throws<GatewayConfigurationException>(
-            () => Store.Resolve(
-                _root,
-                name => name == GatewayConfigurationStore.PortVariable ? value : null));
+        Assert.Throws<GatewayConfigurationException>(() => Store.Resolve(_root, ReadEnvironment));
 
-        Assert.Equal(9100, Store.Resolve(_root, NoEnvironment).Port);
+        const int savedPort = System.Net.IPEndPoint.MaxPort;
+        Store.Write(new GatewayLaunchConfiguration { Port = savedPort });
+
+        Assert.Throws<GatewayConfigurationException>(() => Store.Resolve(_root, ReadEnvironment));
+        Assert.Equal(savedPort, Store.Resolve(_root, NoEnvironment).Port);
     }
 
     [Fact]
