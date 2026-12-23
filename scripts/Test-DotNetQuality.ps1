@@ -81,10 +81,6 @@ Invoke-CheckedCommand `
     } `
     -FailureMessage 'Static analysis build failed.'
 
-# Verification only. This never rewrites source, including in CI. Run
-# `dotnet format whitespace` and `dotnet format style` without
-# `--verify-no-changes` to apply fixes locally, then review the diff.
-# Restore already ran above, or -SkipRestore asserts the caller ran it.
 Write-Host 'Verifying whitespace formatting...'
 Invoke-CheckedCommand `
     -Command { dotnet format whitespace $solution --no-restore --verify-no-changes } `
