@@ -44,7 +44,6 @@ internal static class AutoBehaviorPolicy
             gatewayState is GatewayState.NotStarted or GatewayState.Stopped;
         if (!eligible)
         {
-            // A state that may still be healthy must not trigger a competing start.
             return GatewayAutoAction.Silent;
         }
 
