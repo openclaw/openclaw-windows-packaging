@@ -9,7 +9,6 @@ public sealed class SessionCoordinatorTests : IDisposable
 
     private readonly string _root = TestDirectory.Create();
     private readonly FakeMxcSessionClient _backend = new();
-    private readonly List<string> _log = [];
 
     private string StatePath => Path.Combine(_root, "session.json");
 
@@ -26,13 +25,14 @@ public sealed class SessionCoordinatorTests : IDisposable
     private SessionCoordinator Create(
         ISessionLock? sessionLock = null,
         SessionStateStore? store = null,
-        TimeSpan? lockTimeout = null) =>
+        TimeSpan? lockTimeout = null,
+        Action<string>? log = null) =>
         new(
             _backend,
             store ?? Store(),
             sessionLock ?? new AlwaysFreeLock(),
             ApplicationId,
-            _log.Add,
+            log ?? (static _ => { }),
             new FixedTimeProvider(new DateTimeOffset(2025, 1, 2, 3, 4, 5, TimeSpan.Zero)),
             lockTimeout);
 
@@ -113,26 +113,25 @@ public sealed class SessionCoordinatorTests : IDisposable
         Assert.Equal(["start:iso:sandbox1"], _backend.Calls);
     }
 
-    // `clawctl status` shows this failure on the console only; a bundle
-    // collected afterwards must still say what MXC reported.
     [Fact]
-    public async Task StatusProbeLogsWhatTheBackendReported()
+    public async Task StatusProbePersistsWhatTheBackendReported()
     {
         await Create().EnsureStartedAsync(CancellationToken.None);
-        _log.Clear();
+        using HostDiagnosticLog log = HostDiagnosticLog.Create(Path.Combine(_root, "openclaw.log"));
         _backend.StartFailure = new MxcException(
             MxcErrorCode.BackendError,
             "The session could not be started.",
             "backend_error",
             operation: "IsoSessionOps.StartSessionAsync");
 
-        await Create().ProbeRecordedStatusAsync(CancellationToken.None);
+        await Create(log: log.Write).ProbeRecordedStatusAsync(CancellationToken.None);
 
         Assert.Contains(
-            "MXC could not start the recorded provision: MxcException: " +
+            $"pid={Environment.ProcessId} MXC could not start the recorded provision: MxcException: " +
             "The session could not be started. [code BackendError; " +
-            "backend code backend_error; operation IsoSessionOps.StartSessionAsync]",
-            _log);
+            "backend code backend_error; operation IsoSessionOps.StartSessionAsync]" + Environment.NewLine,
+            File.ReadAllText(log.Path),
+            StringComparison.Ordinal);
     }
 
     [Fact]
@@ -265,7 +264,6 @@ public sealed class SessionCoordinatorTests : IDisposable
     [Fact]
     public async Task SeparateCoordinatorsConvergeOnOneSession()
     {
-        // Distinct instances stand in for distinct processes sharing the store.
         SessionRecord first = await Create().EnsureStartedAsync(CancellationToken.None);
         SessionRecord second = await Create().EnsureStartedAsync(CancellationToken.None);
         SessionRecord third = await Create().EnsureStartedAsync(CancellationToken.None);
