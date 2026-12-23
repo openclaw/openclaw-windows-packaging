@@ -1,3 +1,4 @@
+using System.Xml.Linq;
 using OpenClaw.Launcher.Gateway;
 
 namespace OpenClaw.Launcher.Tests.Gateway;
@@ -103,15 +104,18 @@ public sealed class GatewayTaskDefinitionTests
     [Fact]
     public void TheActionRunsOnlyTheWindowlessHelper()
     {
-        // No script host, console, or argument is part of the action, so
-        // nothing between Task Scheduler and the helper can open a window.
         GatewayTaskSnapshot desired = Desired();
         string xml = GatewayTaskDefinition.CreateXml(desired, "OpenClaw Gateway test");
+        XNamespace ns = "http://schemas.microsoft.com/windows/2004/02/mit/task";
+        XDocument document = XDocument.Parse(xml);
+        XElement actions = Assert.Single(document.Descendants(ns + "Actions"));
+        XElement exec = Assert.Single(actions.Elements());
 
-        // A profile path can contain spaces, so the whole path stays one command.
         Assert.Equal($"\"{HelperPath}\"", desired.Command);
         Assert.Equal(string.Empty, desired.Arguments);
-        Assert.DoesNotContain("<Arguments", xml, StringComparison.Ordinal);
+        Assert.Equal(ns + "Exec", exec.Name);
+        Assert.Equal(desired.Command, exec.Element(ns + "Command")?.Value);
+        Assert.Empty(document.Descendants(ns + "Arguments"));
     }
 
     [Fact]
@@ -140,8 +144,6 @@ public sealed class GatewayTaskDefinitionTests
         Assert.True(GatewayTaskDefinition.TryParse(xml, out GatewayTaskSnapshot? parsed, out _));
         Assert.NotNull(parsed);
 
-        // A definition that omits these is not equivalent to ours, so drift
-        // must not be hidden by optimistic defaults.
         Assert.True(parsed.DisallowStartIfOnBatteries);
         Assert.True(parsed.StopIfGoingOnBatteries);
         Assert.Equal("PT72H", parsed.ExecutionTimeLimit);
