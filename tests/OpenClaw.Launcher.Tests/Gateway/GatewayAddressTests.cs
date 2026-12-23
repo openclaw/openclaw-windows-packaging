@@ -6,14 +6,15 @@ namespace OpenClaw.Launcher.Tests.Gateway;
 
 public sealed class GatewayAddressTests
 {
-    // A configured port that is among the observed listeners identifies the
-    // gateway even when child processes own other listeners.
-    [Fact]
-    public void AConfirmedConfiguredPortWinsOverOtherObservedListeners()
+    [Theory]
+    [InlineData(3000, 3000)]
+    [InlineData(18789, 18789)]
+    [InlineData(9100, null)]
+    public void MultipleObservedListenersUseOnlyAConfirmedConfiguredPort(int configuredPort, int? expectedPort)
     {
-        var record = new GatewayRecord { Port = 18789, ObservedPorts = [3000, 18789] };
+        var record = new GatewayRecord { Port = configuredPort, ObservedPorts = [3000, 18789] };
 
-        Assert.Equal(18789, GatewayAddress.ResolvePort(record));
+        Assert.Equal(expectedPort, GatewayAddress.ResolvePort(record));
     }
 
     [Fact]
@@ -93,7 +94,6 @@ public sealed class GatewayStartPresentationTests
         Assert.Contains("clawctl open", text, StringComparison.Ordinal);
     }
 
-    // A script asked for a document must not receive a browser URL or token.
     [Fact]
     public void TheJsonDocumentCarriesThePortButNoUnverifiedUrl()
     {
@@ -111,8 +111,6 @@ public sealed class GatewayStartPresentationTests
             StringComparison.Ordinal);
     }
 
-    // A gateway that never bound has no address to report, and must not invent
-    // one just to fill the row.
     [Fact]
     public void AGatewayWithoutAnAddressReportsNoUrl()
     {
@@ -130,8 +128,6 @@ public sealed class GatewayStartPresentationTests
         Assert.DoesNotContain("URL:", text, StringComparison.Ordinal);
     }
 
-    // A start that ends in a stopped gateway is a failed start, not a tidy
-    // shutdown, and must not wear the success mark that `stop` earns.
     [Fact]
     public void AGatewayThatExitedDuringStartupIsNotReportedAsASuccessfulStop()
     {
@@ -191,8 +187,6 @@ public sealed class GatewayStartPresentationTests
             StringComparison.Ordinal);
     }
 
-    // Without the message a failed start reports only a state word, leaving the
-    // user with nothing to act on.
     [Fact]
     public void AFailedStartExplainsItself()
     {
@@ -211,8 +205,6 @@ public sealed class GatewayStartPresentationTests
             StringComparison.Ordinal);
     }
 
-    // Narration is human guidance sharing stdout with the document, so when a
-    // document was requested it must produce nothing at all.
     [Fact]
     public async Task NarrationIsSilentWhenItIsTurnedOff()
     {
