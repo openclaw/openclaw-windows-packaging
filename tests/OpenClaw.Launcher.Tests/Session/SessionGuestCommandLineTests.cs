@@ -143,8 +143,6 @@ public sealed class SessionGuestCommandLineTests : IDisposable
     [InlineData("--stop")]
     public void EveryHelperModeSurvivesDispatch(string option)
     {
-        // The gateway drives the same helper through inspect and stop, so a
-        // fix applied only to the launch path would leave those broken.
         string probe = CreateProbe("Program Files");
         string request = Path.Combine(_root, "Program Files", "launch.json");
         File.WriteAllText(request, "{}");
@@ -153,14 +151,14 @@ public sealed class SessionGuestCommandLineTests : IDisposable
             SessionExecutor.BuildGuestCommandLine(probe, request, option));
 
         Assert.Equal(0, exitCode);
-        Assert.Contains($"OPTION={option}", output, StringComparison.Ordinal);
+        string[] lines = output.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+        Assert.Contains($"OPTION={option}", lines);
+        Assert.Contains($"REQUEST={request}", lines);
     }
 
     [Fact]
     public void APathWithoutSpacesStillRunsAndKeepsItsArguments()
     {
-        // The outer pair must not break the ordinary case it was added for the
-        // sake of the harder one.
         string probe = CreateProbe("plain");
         string request = Path.Combine(_root, "plain", "launch.json");
         File.WriteAllText(request, "{}");
