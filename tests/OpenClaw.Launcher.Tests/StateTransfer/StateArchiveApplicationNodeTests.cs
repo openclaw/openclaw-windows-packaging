@@ -415,15 +415,11 @@ public sealed class StateArchiveApplicationNodeTests : IDisposable
         StateArchiveApplication application = Create();
         string work = Path.Combine(Original, "LateWork");
 
-        // Recovery's partial shadow cannot show whether the workspace exists, so it is required until looked for.
         Assert.Contains(work, application.RequiredSources(Staged, Original, []));
         Assert.Contains(work, application.RequiredSources(Staged, Original, [Path.Combine(Original, "Other")]));
-        // Archive restore sees the full extraction, so a lazily created workspace is simply absent.
         Assert.DoesNotContain(work, application.RequiredSources(Staged, Original));
-        // The host looked and the source profile truly never had one.
         Assert.DoesNotContain(work, application.RequiredSources(Staged, Original, [work.ToUpperInvariant()]));
 
-        // Once the host has copied an existing workspace, it must stay required for every flow.
         Directory.CreateDirectory(Path.Combine(Staged, "LateWork"));
         Assert.Contains(work, application.RequiredSources(Staged, Original));
         Assert.Contains(work, application.RequiredSources(Staged, Original, [work]));
@@ -432,7 +428,6 @@ public sealed class StateArchiveApplicationNodeTests : IDisposable
     [Fact]
     public void KeyedAgentEntriesAreRelocatedWithTheProfile()
     {
-        // The main agent's default workspace is written to the configuration before upstream creates it.
         foreach (string directory in new[] { "CustomWork", "CustomAgent" })
         {
             Directory.CreateDirectory(Path.Combine(Staged, directory));
@@ -478,8 +473,8 @@ public sealed class StateArchiveApplicationNodeTests : IDisposable
     public void EffectiveSdkConfigurationAlsoContributesRequiredDependencies()
     {
         WriteConfiguration(Path.Combine(Original, "Work"));
-        // Only directories that exist in the profile are dependencies; absent ones are created lazily.
         Directory.CreateDirectory(Path.Combine(Staged, "CustomAgent"));
+        string workspace = Path.Combine(Original, "SdkWork");
         string effective = Path.Combine(_root, "effective.json");
         File.WriteAllText(effective, new JsonObject
         {
@@ -488,14 +483,19 @@ public sealed class StateArchiveApplicationNodeTests : IDisposable
                 ["list"] = new JsonArray(new JsonObject
                 {
                     ["id"] = "custom",
-                    ["agentDir"] = Path.Combine(Original, "CustomAgent")
+                    ["agentDir"] = Path.Combine(Original, "CustomAgent"),
+                    ["workspace"] = workspace
                 })
             }
         }.ToJsonString());
 
-        IReadOnlyList<string> required = Create().RequiredSources(Staged, Original);
+        StateArchiveApplication application = Create();
+        IReadOnlyList<string> required = application.RequiredSources(Staged, Original);
 
         Assert.Contains(Path.Combine(Original, "CustomAgent"), required);
+        Assert.DoesNotContain(workspace, required);
+        Directory.CreateDirectory(Path.Combine(Staged, "SdkWork"));
+        Assert.Contains(workspace, application.RequiredSources(Staged, Original));
     }
 
     [Theory]
