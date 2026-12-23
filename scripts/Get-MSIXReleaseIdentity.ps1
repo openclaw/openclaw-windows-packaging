@@ -48,9 +48,6 @@ if ($MSIXRevision -lt 0 -or $MSIXRevision -gt 9) {
     throw 'MSIXRevision must be between 0 and 9.'
 }
 
-# Pack the two-digit monthly release sequence, one-digit Gateway correction,
-# and one-digit MSIX rebuild into the third component. Partner Center reserves
-# the fourth component as zero. Decimal place value preserves release ordering.
 $packageBuild = ($patch * 100) + ($correction * 10) + $MSIXRevision
 $packageVersion = "$year.$month.$packageBuild.0"
 $channel = 'stable'
@@ -58,9 +55,6 @@ if ($match.Groups['channel'].Success) {
     $channel = $match.Groups['channel'].Value
     $sequence = [int]$match.Groups['sequence'].Value
     if ($sequence -gt 2999) { throw 'The prerelease sequence must be between 1 and 2999.' }
-    # Sideload previews occupy the gap after all rebuilds of the preceding
-    # release and before this release's unchanged stable version. The nonzero
-    # fourth component is deliberately not a Microsoft Store version.
     $packageBuild = ($patch * 100) - 1
     $previewRevision = ($sequence * 10) + $MSIXRevision
     $packageVersion = "$year.$month.$packageBuild.$previewRevision"
