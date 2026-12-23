@@ -62,8 +62,6 @@ public sealed class AgentImplicitSetupTests : IDisposable
             .ConfigureAwait(true);
 
         Assert.Equal(0, exitCode);
-        // Setup already happened; an ordinary launch must stay quiet and must
-        // not re-provision the session a gateway may be running in.
         Assert.Equal(string.Empty, error.ToString());
         Assert.Equal(1, lifecycle.RecoveryInstalls);
     }
@@ -88,8 +86,6 @@ public sealed class AgentImplicitSetupTests : IDisposable
 
         Assert.Contains("clawctl setup", failure.Message, StringComparison.Ordinal);
         Assert.Equal(string.Empty, error.ToString());
-        // The opt-out must be inert, not merely quiet: nothing may be
-        // provisioned, recorded, or registered for logon recovery.
         Assert.Null(runtime.SetupState.Read(runtime.ApplicationId).Record);
         Assert.Equal(0, lifecycle.RecoveryInstalls);
         Assert.Empty(_backend.Calls);
