@@ -51,7 +51,6 @@ if (-not $IsWindows -or $nodeTarget -cnotmatch '^win32/(x64|arm64)$') {
     )
 }
 $nodeArchitecture = $nodeTarget.Substring('win32/'.Length)
-# npm's target CPU flag does not change process.arch inside dependency install scripts.
 if ($nodeArchitecture -cne $Architecture) {
     throw (
         "Node.js architecture '$nodeArchitecture' does not match the '$Architecture' payload. " +
@@ -68,7 +67,6 @@ if ([version]$Matches.version -ge [version]'11.16.0') {
     if ($package[0].FullName.Contains(',')) {
         throw 'npm lifecycle approvals require a package archive path without commas. Move the package directory before building.'
     }
-    # Match upstream's consumer installer: approve only the verified install target.
     $npmLifecycleArguments = @(
         "--allow-scripts=file:$($package[0].FullName)"
         '--dangerously-allow-all-scripts=false'
@@ -189,8 +187,6 @@ try {
         -OpenClawDirectory $installedPackage
 
     $applicationDirectory = Join-Path $OutputDirectory 'app'
-    # The staged install stays intact: the workflow caches it after this script,
-    # and -ReuseStagedInstall builds from it again.
     & (Join-Path $PSScriptRoot 'Copy-PayloadTree.ps1') `
         -Source $installedPackage `
         -Destination $applicationDirectory
