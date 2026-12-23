@@ -126,8 +126,6 @@ function Install-StoreBaseline {
     if (@(Get-StorePackage).Count -ne 0) {
         throw 'Refusing to install over a Store Gateway package not owned by this test.'
     }
-    # WinGet may leave a registration even when it reports failure or the
-    # registration poll times out. Arm cleanup before starting the install.
     $script:testOwnsPackage = $true
     $winget = Get-Command winget.exe -ErrorAction Stop
     $output = @(
