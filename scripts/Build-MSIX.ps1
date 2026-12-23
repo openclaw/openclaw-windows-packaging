@@ -378,12 +378,9 @@ $payloadInventoryPath = Join-Path $openClawContent 'payload-files.json'
 [ordered]@{
     files = $payloadFiles
 } |
-    # Keep the nested inventory file records intact.
     ConvertTo-Json -Depth 4 |
     Set-Content -LiteralPath $payloadInventoryPath -Encoding utf8
 
-# The startup list is a best-effort setup prewarm hint; every path must still
-# be a member of the verified payload inventory.
 $startupFiles = @(
     & (Join-Path $PSScriptRoot 'Get-PayloadStartupFiles.ps1') `
         -ApplicationDirectory $applicationTarget
