@@ -142,10 +142,6 @@ internal static class ClawCtlHelp
     }
 }
 
-// Replaces the built-in help action so help is rendered by the same console
-// the rest of clawctl uses. The built-in action is sealed and exposes only a
-// wrap width, so replacement is the supported extension point; the version
-// option is customised the same way and for a related reason.
 internal sealed class ClawCtlHelpAction(Option<bool> noColor) : SynchronousCommandLineAction
 {
     public override int Invoke(ParseResult parseResult)
