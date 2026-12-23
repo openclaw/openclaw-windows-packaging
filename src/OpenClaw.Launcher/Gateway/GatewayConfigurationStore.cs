@@ -252,9 +252,6 @@ internal sealed class GatewayConfigurationStore
             return null;
         }
 
-        // An unusable value is refused rather than ignored. Falling back to the
-        // configured port would start the gateway somewhere the user did not
-        // ask for while appearing to honor the override.
         if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int port) ||
             !IsUsablePort(port))
         {
