@@ -11,7 +11,6 @@ public sealed class SessionCompanionConfigNodeTests : IDisposable
     private string ConfigPath => Path.Combine(Profile, ".openclaw", "openclaw.json");
     private string Application => Path.Combine(_root, "app");
 
-    // Exercise the production Node adapter, faking only its upstream SDK boundary.
     private const string SdkFixture = """
         import { existsSync, readFileSync, writeFileSync } from "node:fs";
         import { resolve, dirname } from "node:path";
