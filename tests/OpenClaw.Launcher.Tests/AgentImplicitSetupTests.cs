@@ -139,8 +139,6 @@ public sealed class AgentImplicitSetupTests : IDisposable
         Assert.Empty(_backend.Calls);
     }
 
-    // The refusal names the remedy; the log must keep the evidence it was
-    // based on, because the same message covers several distinct causes.
     [Fact]
     public async Task TheSupportDecisionIsLoggedWithTheEvidenceBehindIt()
     {
@@ -296,9 +294,6 @@ public sealed class AgentImplicitSetupTests : IDisposable
                 return Task.FromResult(new MxcExecutionResult(0, string.Empty, string.Empty));
             }
 
-            // The postflight's file-only readiness probe. Reporting a config
-            // that cannot start keeps these tests about setup rather than
-            // about what the gateway does next.
             string readinessPath = Directory
                 .GetFiles(workspacePath, "config-readiness-*.json").Single();
             SessionConfigReadinessRequest readinessRequest =
