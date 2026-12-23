@@ -22,7 +22,6 @@ $testCount = 0
 $http = @{ Calls = [Collections.Generic.List[object]]::new(); Responses = @{} }
 $originalToken = $env:GH_TOKEN
 
-# Mock the native transport, which survives the workflow script dot-sourcing the helper again.
 ${function:Invoke-RestMethod} = {
     param($Uri, $Headers, $TimeoutSec, $OperationTimeoutSeconds, $MaximumRedirection, $ErrorAction)
     $key = if ($Uri.StartsWith('https://api.github.com/repos/openclaw/openclaw/', [StringComparison]::Ordinal)) {
@@ -199,6 +198,10 @@ try {
         Assert-Equal $source.registryIntegrity $integrity
         Assert-Equal @($source.PSObject.Properties).Count 9
         Assert-Equal @(Assert-OpenClawSource $source $policy -RequireChannel).Count 0
+        $source.resolvedAt = [DateTime]::new(2026, 9, 4, 12, 0, 0, [DateTimeKind]::Utc)
+        Assert-Equal @(Assert-OpenClawSource $source $policy -RequireChannel).Count 0
+        $source.resolvedAt = [DateTime]::SpecifyKind($source.resolvedAt, [DateTimeKind]::Unspecified)
+        Assert-Throws { Assert-OpenClawSource $source $policy -RequireChannel } 'resolvedAt'
         Assert-Equal ($http.Calls.Key -join '|') (
             "Registry:latest|Registry:$version|GitHub:git/ref/tags/v$version|" +
             "GitHub:git/tags/$tagObject|GitHub:contents/package.json?ref=$commit")
@@ -498,7 +501,6 @@ try {
             Add-Release '2026.9.8' ('e' * 40) ('f' * 40)
             $http.Responses['Registry:latest'].version = '2026.9.8'
             $http.Calls.Clear()
-            # A stored route is not authority; replay computes it from bound provenance.
             $source.buildRoute = 'trusted'
             [IO.File]::WriteAllText($workflow.OutputPath, ($source | ConvertTo-Json), [Text.UTF8Encoding]::new($false))
             $replayed = & $workflowPath @workflow -Ref $case.Override -ReuseSnapshot

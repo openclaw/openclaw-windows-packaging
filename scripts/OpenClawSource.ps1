@@ -57,11 +57,9 @@ function Assert-OpenClawSourceText {
 function Assert-OpenClawSourceVersion {
     param([AllowNull()][object]$Version, [ValidateSet('stable', 'beta')][string]$Channel = 'stable')
 
-    # Patch 33+ is extended stable; numeric suffixes are regular stable corrections.
     $suffix = if ($Channel -eq 'stable') { '(?:-[1-9][0-9]*)?' } else { "-$Channel\.[1-9][0-9]*" }
     Assert-OpenClawSourceText $Version 'packageVersion' -Pattern (
         '\A[1-9][0-9]{3}\.(?:[1-9]|1[0-2])\.(?:[1-9]|[12][0-9]|3[0-2])' + $suffix + '\z')
-    # Keep package-version limits owned by the release identity helper.
     $null = & (Join-Path $PSScriptRoot 'Get-MSIXReleaseIdentity.ps1') `
         -GatewayTag "v$Version" -MSIXRevision 0
 }
@@ -120,7 +118,6 @@ function Invoke-OpenClawSourceRequest {
     param([ValidateSet('GitHub', 'Registry')][string]$Service, [string]$Path)
 
     $options = @{ TimeoutSec = 30; MaximumRedirection = 0; ErrorAction = 'Stop' }
-    # PowerShell 7.4+ separates connection and response timeouts.
     if ($PSVersionTable.PSVersion -ge [version]'7.4') { $options.OperationTimeoutSeconds = 30 }
     $headers = @{ Accept = 'application/json' }
     if ($Service -eq 'GitHub') {
@@ -134,7 +131,6 @@ function Invoke-OpenClawSourceRequest {
         }
     }
     else { $origin = 'https://registry.npmjs.org/openclaw/' }
-    # Paths are constructed locally; never follow response URLs or HTTP redirects.
     return Invoke-RestMethod -Uri "$origin$Path" -Headers $headers @options
 }
 
@@ -268,7 +264,6 @@ function Assert-OpenClawSource {
             'repository', 'requestedRef', 'resolvedCommit', 'packageVersion',
             'channel', 'releaseTag', 'tagObject', 'resolvedAt', 'registryIntegrity')) {
         $value = Get-OpenClawSourceField $Source $field
-        # ConvertFrom-Json can materialize UTC timestamps as DateTime.
         if ($field -eq 'resolvedAt' -and $value -is [DateTime] -and $value.Kind -eq [DateTimeKind]::Utc) {
             $value = $value.ToString('o', [Globalization.CultureInfo]::InvariantCulture)
         }
