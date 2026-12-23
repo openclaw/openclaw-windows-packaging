@@ -47,8 +47,10 @@ try {
 @echo off
 echo %* > "%OPENCLAW_BUNDLE_TEST_ARGUMENTS%"
 set output=
+set "packages="
 :parse
 if "%~1"=="" goto done
+if /I "%~1"=="/d" set "packages=%~2"
 if /I "%~1"=="/p" (
   set output=%~2
   shift
@@ -57,6 +59,9 @@ shift
 goto parse
 :done
 if "%output%"=="" exit /b 2
+if "%packages%"=="" exit /b 3
+fc.exe /b "%packages%\OpenClawGateway-x64.msix" "%~dp0x64.msix" >nul || exit /b 4
+fc.exe /b "%packages%\OpenClawGateway-arm64.msix" "%~dp0arm64.msix" >nul || exit /b 5
 type nul > "%output%"
 '@ | Set-Content -LiteralPath $fakeMakeAppx -Encoding ascii
 
