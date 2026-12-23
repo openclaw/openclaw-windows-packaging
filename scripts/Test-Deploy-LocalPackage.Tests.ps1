@@ -748,7 +748,10 @@ try {
     $compose = {
         param($directory)
         $mc.Composed += $directory
-        if ($mc.ComposeFailure) { throw 'Payload metadata is not valid for this MSIX package.' }
+        if ($mc.ComposeFailure) {
+            $mc.SelectionAtFailure = Get-Content -LiteralPath $msixSelection -Raw
+            throw 'Payload metadata is not valid for this MSIX package.'
+        }
     }.GetNewClosure()
     $composeMsix = {
         param([hashtable]$Arguments = @{})
@@ -803,6 +806,7 @@ try {
     Assert-Fails { & $composeMsix } 'not valid for this MSIX package'
     $mcRejected = @($mc.Composed)[-1]
     Assert-True (
+        $mc.SelectionAtFailure -ceq $selectionBefore -and
         (Get-Content -LiteralPath $msixSelection -Raw) -eq $selectionBefore -and
         -not (Test-Path -LiteralPath $mcRejected) -and (Test-Path -LiteralPath $mcNewer)
     ) 'A payload the composer rejected was selected or left in the cache.'

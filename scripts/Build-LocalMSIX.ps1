@@ -62,9 +62,6 @@ if ($NodeArchivePath) {
 }
 
 $msixPath = Join-Path $OutputDirectory "OpenClawGateway-$Architecture.msix"
-# LocalPackage.psm1 owns payload selection, its cache, and the checkout lock;
-# it records a downloaded payload as the cached selection only after this
-# composition succeeds.
 $compose = {
     param([string]$resolvedPayloadDirectory)
 
