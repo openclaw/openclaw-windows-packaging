@@ -10,6 +10,7 @@ $script:checks = 0
 function Invoke-Scenario {
     param([hashtable]$Run = @{}, [hashtable]$Source = @{}, [hashtable]$Inventory = @{},
         [hashtable]$Context = @{}, [hashtable]$CurrentRun = @{}, [string]$Ancestry = 'ahead', [switch]$Legacy, [switch]$FailDownload,
+        [string]$ExpectedWitnessName = 'store-release-source-1',
         [string]$ExpectedChannel = '', [switch]$Rejected, [switch]$NoRead)
     $event = @{ action = 'completed'; workflow_run = @{
         id = 123; run_attempt = 1; head_sha = ('a' * 40); status = 'completed'; conclusion = 'success'
@@ -40,7 +41,7 @@ function Invoke-Scenario {
             }
             return ($inventoryResult | ConvertTo-Json -Depth 10)
         }
-        $expected = @('run', 'download', '123', '--repo', 'openclaw/openclaw-windows-packaging', '--name', 'store-release-source-1', '--dir')
+        $expected = @('run', 'download', '123', '--repo', 'openclaw/openclaw-windows-packaging', '--name', $ExpectedWitnessName, '--dir')
         if (($CommandArguments[0..7] -join '|') -cne ($expected -join '|')) { throw 'Unexpected download request.' }
         $fixture.downloadPath = $CommandArguments[8]
         if ($FailDownload) { throw 'Synthetic artifact failure.' }
@@ -79,7 +80,6 @@ try {
     foreach ($current in @(@{ run_attempt = 2 }, @{ status = 'in_progress' }, @{ conclusion = 'failure' }, @{ head_sha = ('b' * 40) })) {
         Invoke-Scenario -CurrentRun $current -Rejected
     }
-    # Completion, not elapsed build time, is the prerequisite for dispatch.
     foreach ($run in @(
         @{ status = 'in_progress' }, @{ conclusion = 'failure' }, @{ event = 'pull_request' },
         @{ head_branch = 'feature' }, @{ head_repository = @{ full_name = 'fork/packaging' } },
@@ -92,11 +92,18 @@ try {
     Invoke-Scenario -Legacy
     Invoke-Scenario -Source @{ automaticStorePublication = $false }
     Invoke-Scenario -Source @{ automaticStorePublication = 'true' }
-    Invoke-Scenario -Inventory @{ total_count = 0; artifacts = @() }
+    Invoke-Scenario -Inventory @{ total_count = 0; artifacts = @() } -FailDownload
+    Invoke-Scenario -Run @{ run_attempt = 2 } -Source @{ runAttempt = 2 } -Inventory @{
+        total_count = 2
+        artifacts = @(
+            @{ name = 'store-release-source-1'; expired = $true },
+            @{ name = 'store-release-source-2'; expired = $false }
+        )
+    } -ExpectedWitnessName 'store-release-source-2' -ExpectedChannel production
     Invoke-Scenario -Inventory @{ total_count = 2 } -Rejected
     Invoke-Scenario -Inventory @{ artifacts = @(@{ name = 'store-release-source-1'; expired = $true }) } -Rejected
     Invoke-Scenario -Inventory @{ total_count = 2; artifacts = @(@{ name = 'store-release-source-1'; expired = $false }, @{ name = 'store-release-source-1'; expired = $false }) } -Rejected
-    Invoke-Scenario -Inventory @{ artifacts = @(@{ name = 'store-release-source-2'; expired = $false }) }
+    Invoke-Scenario -Inventory @{ artifacts = @(@{ name = 'store-release-source-2'; expired = $false }) } -FailDownload
     foreach ($source in @(
         @{ runId = '124' }, @{ runAttempt = 2 }, @{ packagingCommit = ('b' * 40) }, @{ releaseChannel = 'nightly' }
     )) { Invoke-Scenario -Source $source -Rejected }
