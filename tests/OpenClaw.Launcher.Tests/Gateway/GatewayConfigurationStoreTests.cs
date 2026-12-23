@@ -23,9 +23,6 @@ public sealed class GatewayConfigurationStoreTests : IDisposable
 
     private static string? NoEnvironment(string name) => null;
 
-    // An unconfigured installation must not name a port at all. Naming one
-    // would override `gateway.port` in OpenClaw's own configuration and move
-    // the gateway away from where its clients look.
     [Fact]
     public void AnUnconfiguredInstallationUsesTheSuppliedGuestWorkspace()
     {
@@ -39,8 +36,6 @@ public sealed class GatewayConfigurationStoreTests : IDisposable
     [Fact]
     public void AConfiguredPortSurvivesForTheNextSignIn()
     {
-        // The logon task starts the gateway with no one watching, so a port
-        // chosen interactively has to still be in effect then.
         Store.Write(new GatewayLaunchConfiguration { Port = 9100 });
 
         Assert.Equal(9100, Store.Resolve(_root, NoEnvironment).Port);
@@ -57,8 +52,6 @@ public sealed class GatewayConfigurationStoreTests : IDisposable
 
         Assert.Equal(9200, resolved.Port);
 
-        // The stored configuration is untouched, so the next sign-in still uses
-        // what the user actually configured.
         Assert.Equal(9100, Store.Read().Configuration!.Port);
     }
 
@@ -69,13 +62,14 @@ public sealed class GatewayConfigurationStoreTests : IDisposable
     [InlineData("http")]
     public void AnUnusableOverrideIsRefusedRatherThanIgnored(string value)
     {
-        // Falling back to the configured port would start the gateway
-        // somewhere the user did not ask for while appearing to honor the
-        // override.
+        Store.Write(new GatewayLaunchConfiguration { Port = 9100 });
+
         Assert.Throws<GatewayConfigurationException>(
             () => Store.Resolve(
                 _root,
                 name => name == GatewayConfigurationStore.PortVariable ? value : null));
+
+        Assert.Equal(9100, Store.Resolve(_root, NoEnvironment).Port);
     }
 
     [Fact]
