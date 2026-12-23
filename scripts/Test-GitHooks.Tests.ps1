@@ -181,8 +181,6 @@ function Get-TestRepositoryTemplate {
         Target    = $target
         Branch    = $branch
 
-        # The clone's common hooks directory, which Git consults for every
-        # worktree. Stated independently of the installer on purpose.
         HookPath  = Join-Path $work '.git\hooks\pre-push'
         Label     = if ($Layout -eq 'Worktree') { 'linked' } else { 'primary' }
     }
@@ -580,6 +578,9 @@ foreach ($helper in @(
 Invoke-Case 'installs the managed hook' {
     param($repository)
 
+    $trackedPath = Join-Path $repository.Target 'hooks\pre-push'
+    $hookText = [System.IO.File]::ReadAllText($trackedPath).Replace("`r`n", "`n")
+    [System.IO.File]::WriteAllText($trackedPath, $hookText.Replace("`n", "`r`n"))
     & $installScript -RepositoryRoot $repository.Target | Out-Null
 
     Assert-True `
@@ -728,13 +729,13 @@ Invoke-Case 'installs into the clone-wide hooks directory' -Layouts 'Worktree' {
         -Condition ($null -eq $privateHooks) `
         -Message 'The hook was written into a private worktree directory Git does not consult.'
 
-    # The primary work tree sees the same hook, so installing again is a no-op
-    # rather than a second installation.
+    $installed = [System.IO.File]::ReadAllText($repository.HookPath)
     & $installScript -RepositoryRoot $repository.Work | Out-Null
 
+    $reinstalled = [System.IO.File]::ReadAllText($repository.HookPath)
     Assert-True `
-        -Condition (Test-Path -LiteralPath $repository.HookPath -PathType Leaf) `
-        -Message 'Reinstalling from another worktree removed the shared hook.'
+        -Condition ([string]::Equals($installed, $reinstalled, [StringComparison]::Ordinal)) `
+        -Message 'Reinstalling from another worktree changed the shared hook text.'
 }
 
 Invoke-Case 'removal from one worktree applies to the whole clone' -StubExitCode 1 -Layouts 'Worktree' {

@@ -133,8 +133,6 @@ if (-not (Test-Path -LiteralPath $hooksDirectory -PathType Container)) {
     New-Item -ItemType Directory -Path $hooksDirectory -Force | Out-Null
 }
 
-# Written rather than copied so the hook always lands with LF endings, which
-# the shell that runs Git hooks requires.
 $hookContent = [System.IO.File]::ReadAllText($sourceHook) -replace "`r`n", "`n"
 [System.IO.File]::WriteAllText($targetHook, $hookContent)
 
