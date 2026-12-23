@@ -195,8 +195,6 @@ public sealed class SessionHostProgramTests : IDisposable
     [Fact]
     public void AnApplicationExitCodeMatchingTheHelperFailureCodeIsStillLaunched()
     {
-        // The decisive ambiguity: without the control result, OpenClaw exiting
-        // 64 would be indistinguishable from the helper failing to start it.
         var results = new ResultRecorder();
 
         int exitCode = SessionHostProgram.Run(

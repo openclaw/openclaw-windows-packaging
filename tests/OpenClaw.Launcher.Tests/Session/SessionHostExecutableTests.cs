@@ -211,8 +211,6 @@ public sealed class SessionHostExecutableTests : IDisposable
     {
         string workspace = CreateHostileDirectory();
 
-        // The inner request is deliberately unusable, so the inner helper
-        // fails and exits with the helper failure code.
         string innerRequestPath = Path.Combine(workspace, "inner request.json");
         File.WriteAllText(innerRequestPath, "{ not a request");
 
