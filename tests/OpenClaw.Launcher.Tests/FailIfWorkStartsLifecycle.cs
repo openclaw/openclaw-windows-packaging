@@ -3,8 +3,6 @@ using OpenClaw.Launcher.Session;
 
 namespace OpenClaw.Launcher.Tests;
 
-// Any invocation that reaches this lifecycle has started real installation
-// work, which help, version, and rejected input must never do.
 internal sealed class FailIfWorkStartsLifecycle : IInstallationLifecycle
 {
     private static InvalidOperationException Fail() =>
