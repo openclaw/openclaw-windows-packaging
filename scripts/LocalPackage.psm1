@@ -466,9 +466,6 @@ function Invoke-LocalPackageMsixBuild {
     }
     $services = Get-LocalPackageServices $Operations
     $msixRoot = Join-Path ([IO.Path]::GetFullPath($RepositoryRoot)) 'artifacts\local-msix'
-    # Every composition in a checkout rewrites the same content\ staging tree
-    # and reads this cache, so one run holds the checkout at a time. That also
-    # keeps a refresh from retiring a generation another run is still reading.
     $lock = Enter-LocalPackageBuildLock (Join-Path $msixRoot '.lock')
     try {
         if ($PayloadDirectory) {
@@ -481,9 +478,6 @@ function Invoke-LocalPackageMsixBuild {
         $cacheDirectory = Join-Path $msixRoot "payloads\$Architecture"
         $runId = $PayloadRunId
         if ($runId -eq 0) {
-            # An ordinary build composes the latest successful payload, so the
-            # cache only avoids downloading a run it already holds. Falling back
-            # to it here could silently compose a superseded payload.
             try { $runId = & $services.LatestRun }
             catch {
                 $selection = $null
@@ -505,10 +499,6 @@ function Invoke-LocalPackageMsixBuild {
         $payload = Resolve-LocalPackagePayload -CacheDirectory $cacheDirectory `
             -Architecture $Architecture -PayloadRunId $runId `
             -RefreshPayload:$RefreshPayload -Operations $services
-        # The composer applies checks this owner does not, so a payload becomes
-        # the cached selection only once composition accepts it, as a deployment
-        # commits only after registering. Nothing links a rejected download, so
-        # it is discarded rather than left for a retry to trip over.
         $accepted = $false
         try {
             & $Compose $payload.Directory
@@ -517,11 +507,6 @@ function Invoke-LocalPackageMsixBuild {
         finally {
             if ($accepted) {
                 Complete-LocalPackagePayload $payload
-                # After a success the cache holds only the selected generation.
-                # This run holds the checkout and nothing links a composition's
-                # payload, so any other generation was left by an interrupted
-                # run, including a first download that never selected one or a
-                # generation an unreadable selection could no longer name.
                 $selected = [IO.Path]::GetFileName($payload.Directory)
                 foreach ($generation in Get-ChildItem -LiteralPath $cacheDirectory -Directory -Force) {
                     if ($generation.Name -cne $selected -and
