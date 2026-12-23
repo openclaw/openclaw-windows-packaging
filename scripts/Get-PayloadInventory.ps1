@@ -16,7 +16,6 @@ $root = (Resolve-Path -LiteralPath $ApplicationDirectory -ErrorAction Stop).Path
                 [Globalization.CultureInfo]::InvariantCulture)
         }
 )
-# Ordinal paths and LF delimiters keep the digest independent of locale and enumeration order.
 [Array]::Sort($records, [StringComparer]::Ordinal)
 $bytes = [Text.Encoding]::UTF8.GetBytes(($records -join "`n") + "`n")
 [ordered]@{

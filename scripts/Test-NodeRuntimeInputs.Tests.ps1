@@ -47,6 +47,7 @@ try {
     $hiddenDirectory = Join-Path $inventoryFixture '.setup'
     New-Item -Path $hiddenDirectory -ItemType Directory -Force | Out-Null
     [IO.File]::WriteAllText((Join-Path $inventoryFixture 'b'), 'bb')
+    [IO.File]::WriteAllText((Join-Path $inventoryFixture 'Z'), 'zzz')
     [IO.File]::WriteAllText((Join-Path $hiddenDirectory 'a'), 'a')
     [IO.File]::SetAttributes($hiddenDirectory, [IO.FileAttributes]::Hidden)
     [IO.File]::SetAttributes((Join-Path $inventoryFixture 'b'), [IO.FileAttributes]::Hidden)
@@ -54,9 +55,9 @@ try {
         -ApplicationDirectory $inventoryFixture
     $expectedDigest = [Convert]::ToHexString(
         [Security.Cryptography.SHA256]::HashData(
-            [Text.Encoding]::UTF8.GetBytes(".setup/a`t1`nb`t2`n"))).ToLowerInvariant()
+            [Text.Encoding]::UTF8.GetBytes(".setup/a`t1`nZ`t3`nb`t2`n"))).ToLowerInvariant()
     if ($fixtureInventory.algorithm -cne 'sha256-path-length-v1' -or
-        $fixtureInventory.fileCount -ne 2 -or $fixtureInventory.sha256 -cne $expectedDigest) {
+        $fixtureInventory.fileCount -ne 3 -or $fixtureInventory.sha256 -cne $expectedDigest) {
         throw 'The payload inventory must use sorted relative paths and lengths, including hidden entries.'
     }
     $dependencySource = Join-Path $testRoot 'dependency-source'
