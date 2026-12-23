@@ -189,8 +189,6 @@ function Install-TestPackage {
     if (@(Get-GatewayPackages).Count -ne 0) {
         throw 'Refusing to install over an OpenClaw package not owned by this test.'
     }
-    # The clean-machine guard above establishes ownership before installation,
-    # allowing finally cleanup even if installation only partially succeeds.
     $script:testOwnsPackage = $true
     $script:testPackageName = $ExpectedName
     Add-AppxPackage -Path $Path -ErrorAction Stop
