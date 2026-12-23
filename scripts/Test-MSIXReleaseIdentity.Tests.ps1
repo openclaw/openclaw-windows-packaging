@@ -202,6 +202,8 @@ $latestSelector = Join-Path $PSScriptRoot 'Select-MSIXLatestRelease.ps1'
 foreach ($case in @(
     @('v2026.11.7-msix.0', 'v2026.11.1-msix.0', $true),
     @('v2026.11.7-msix.0', 'v2026.11.8-msix.0', $false),
+    @('v2026.11.10-msix.0', 'v2026.11.9-msix.0', $true),
+    @('v2026.11.9-msix.0', 'v2026.11.10-msix.0', $false),
     @('v2026.11.7-msix.0', 'v2026.11.7-msix.0', $true),
     @('v2026.11.7-2-msix.0', 'v2026.11.7-msix.0', $true),
     @('v2026.11.7-msix.1', 'v2026.11.7-2-msix.0', $false),
