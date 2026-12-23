@@ -130,7 +130,11 @@ Assert-Identity -GatewayTag 'v2026.9.4-beta.1' -MSIXRevision 0 `
     -PackageVersion '2026.9.399.10' -ReleaseTag 'v2026.9.4-beta.1-msix.0'
 Assert-Identity -GatewayTag 'v2026.9.4-beta.12' -MSIXRevision 3 `
     -PackageVersion '2026.9.399.123' -ReleaseTag 'v2026.9.4-beta.12-msix.3'
-$previous = [version]'2026.9.399.0' # All rebuilds of the preceding correction.
+$precedingRebuild = & $scriptPath -GatewayTag 'v2026.9.3-9' -MSIXRevision 9
+$previous = [version]$precedingRebuild.PackageVersion
+if ($previous -ne [version]'2026.9.399.0') {
+    throw 'Unexpected version for the final rebuild of the preceding release.'
+}
 foreach ($case in @(
         @('v2026.9.4-beta.1', 0), @('v2026.9.4-beta.1', 9),
         @('v2026.9.4-beta.2', 0), @('v2026.9.4-beta.2999', 9),
@@ -184,8 +188,6 @@ if ($validatedMaximumVersion -ne '2026.9.9999.0') {
     throw 'The maximum derived identity did not pass workflow validation.'
 }
 
-# The first Store-compatible version must upgrade the most recent production
-# package emitted by the former fourth-component scheme.
 $migrationIdentity = & $scriptPath `
     -GatewayTag 'v2026.9.4' `
     -MSIXRevision 2
