@@ -123,8 +123,6 @@ public sealed class NaturalExitJobSnapshotTests
             Console.WriteLine($"NATURAL_EXIT snapshot job={id} pid={processId} mask=0x{ObserverAccess:X8} " +
                 $"created={created} admissionLimit=1");
 
-            // This gate orders actual natural exit after the native snapshot
-            // and before the one attempted open. No production hook is needed.
             exit.Set();
             uint exitWait = WaitForSingleObject(witness, (uint)Remaining());
             if (exitWait == uint.MaxValue)
