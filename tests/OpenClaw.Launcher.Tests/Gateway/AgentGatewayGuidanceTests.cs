@@ -321,11 +321,13 @@ public sealed class AgentGatewayGuidanceTests : IDisposable
             (GatewayState)stateValue,
             out GatewayGuidanceStateStore store,
             () => starts++);
+        var error = new StringWriter();
 
-        await guidance.EvaluateAsync(0, interactive: true, TextWriter.Null);
+        await guidance.EvaluateAsync(0, interactive: true, error);
 
         Assert.Equal(0, starts);
         Assert.False(store.IsAcknowledged("logon-a"));
+        Assert.Empty(error.ToString());
     }
 
     [Theory]
