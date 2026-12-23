@@ -257,14 +257,14 @@ public sealed class GatewayPersistenceManagerTests : IDisposable
     [Fact]
     public async Task AnUnreadableProbeLeavesTheRegistrationAlone()
     {
-        // Re-registering on a refused read is an unbounded retry: the write is
-        // as likely to be refused as the read was.
         _scheduler.Probe = GatewayTaskProbe.Unreadable("Access is denied.");
 
         GatewayPersistenceInstallResult result =
             await CreateManager().InstallAsync(CancellationToken.None);
 
         Assert.Equal(GatewayPersistenceState.Unknown, result.State);
+        Assert.False(result.Changed);
+        Assert.Equal("Access is denied.", result.Detail);
         Assert.DoesNotContain(
             _scheduler.Calls,
             call => call.StartsWith("register:", StringComparison.Ordinal));

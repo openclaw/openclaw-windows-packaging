@@ -141,8 +141,6 @@ public sealed class SchTasksGatewaySchedulerTests
         Assert.Equal(GatewayTaskPresence.Missing, probe.Presence);
     }
 
-    // A refused read must never be reported as missing: the caller re-registers
-    // on missing, and that write would be refused too.
     [Fact]
     public async Task ARefusedReadOfAnExistingTaskStaysUnreadable()
     {
@@ -170,8 +168,6 @@ public sealed class SchTasksGatewaySchedulerTests
         Assert.Equal(GatewayTaskPresence.Unreadable, probe.Presence);
     }
 
-    // The listing costs a second process launch, so it must not run when the
-    // task was read successfully.
     [Fact]
     public async Task ASuccessfulReadDoesNotEnumerate()
     {
@@ -183,7 +179,7 @@ public sealed class SchTasksGatewaySchedulerTests
 
         await scheduler.QueryAsync(TaskName, CancellationToken.None);
 
-        Assert.DoesNotContain(invocations, call => call.Contains("CSV", StringComparison.Ordinal));
+        Assert.DoesNotContain("CSV", Assert.Single(invocations), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -216,8 +212,6 @@ public sealed class SchTasksGatewaySchedulerTests
         Assert.False(result.Succeeded);
     }
 
-    // Task Scheduler reports absolute names; a caller's leading separator is
-    // incidental and must not change the answer.
     [Theory]
     [InlineData(@"\OpenClaw Gateway", @"\OpenClaw Gateway")]
     [InlineData(@"OpenClaw Gateway", @"\OpenClaw Gateway")]
@@ -227,8 +221,6 @@ public sealed class SchTasksGatewaySchedulerTests
         Assert.True(SchTasksGatewayScheduler.ListingContains(Listing(listed), wanted));
     }
 
-    // Only the first column identifies a task. The localized status column must
-    // never produce a match.
     [Fact]
     public void ListingIgnoresColumnsOtherThanTheName()
     {
