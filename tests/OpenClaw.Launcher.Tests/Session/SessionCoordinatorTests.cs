@@ -152,13 +152,17 @@ public sealed class SessionCoordinatorTests : IDisposable
     [Fact]
     public async Task OwnershipIsRecordedBeforeTheSessionIsStarted()
     {
-        // A crash between provision and start must not leave a sandbox that
-        // nothing claims; the backend cannot be asked which sandboxes are ours.
-        _backend.StartFailure = new MxcException(MxcErrorCode.BackendError, "start failed");
+        bool ownerRecordedAtStart = false;
+        _backend.StartFailureForSandbox = sandboxId =>
+        {
+            ownerRecordedAtStart = Store().Read(ApplicationId).Record?.SandboxId == sandboxId.Value;
+            return new MxcException(MxcErrorCode.BackendError, "start failed");
+        };
 
         await Assert.ThrowsAsync<MxcException>(
             () => Create().EnsureStartedAsync(CancellationToken.None));
 
+        Assert.True(ownerRecordedAtStart);
         Assert.True(Store().Read(ApplicationId).HasRecord);
     }
 
@@ -221,8 +225,6 @@ public sealed class SessionCoordinatorTests : IDisposable
         Assert.Equal("iso:sandbox1", result.SupersededRecord!.SandboxId);
     }
 
-    // This catches a second failed/retried replacement dropping the first
-    // superseded identity before its gateway record can be reconciled.
     [Fact]
     public async Task ReplacementsRetainEverySupersededSandboxIdentity()
     {
@@ -234,9 +236,12 @@ public sealed class SessionCoordinatorTests : IDisposable
         await Assert.ThrowsAsync<MxcException>(
             () => Create().EnsureStartedAsync(CancellationToken.None));
         SessionRecord replacement = await Create().EnsureStartedAsync(CancellationToken.None);
+        SessionRecord persisted = Assert.IsType<SessionRecord>(Store().Read(ApplicationId).Record);
 
         Assert.Equal("iso:sandbox3", replacement.SandboxId);
         Assert.Equal(["iso:sandbox1", "iso:sandbox2"], replacement.SupersededSandboxIds);
+        Assert.Equal(replacement.SandboxId, persisted.SandboxId);
+        Assert.Equal(replacement.SupersededSandboxIds, persisted.SupersededSandboxIds);
     }
 
     [Fact]
