@@ -79,7 +79,6 @@ try {
     foreach ($current in @(@{ run_attempt = 2 }, @{ status = 'in_progress' }, @{ conclusion = 'failure' }, @{ head_sha = ('b' * 40) })) {
         Invoke-Scenario -CurrentRun $current -Rejected
     }
-    # Completion, not elapsed build time, is the prerequisite for dispatch.
     foreach ($run in @(
         @{ status = 'in_progress' }, @{ conclusion = 'failure' }, @{ event = 'pull_request' },
         @{ head_branch = 'feature' }, @{ head_repository = @{ full_name = 'fork/packaging' } },
@@ -92,11 +91,18 @@ try {
     Invoke-Scenario -Legacy
     Invoke-Scenario -Source @{ automaticStorePublication = $false }
     Invoke-Scenario -Source @{ automaticStorePublication = 'true' }
-    Invoke-Scenario -Inventory @{ total_count = 0; artifacts = @() }
+    Invoke-Scenario -Inventory @{ total_count = 0; artifacts = @() } -FailDownload
+    Invoke-Scenario -Inventory @{
+        total_count = 2
+        artifacts = @(
+            @{ name = 'store-release-source-2'; expired = $true },
+            @{ name = 'store-release-source-1'; expired = $false }
+        )
+    } -ExpectedChannel production
     Invoke-Scenario -Inventory @{ total_count = 2 } -Rejected
     Invoke-Scenario -Inventory @{ artifacts = @(@{ name = 'store-release-source-1'; expired = $true }) } -Rejected
     Invoke-Scenario -Inventory @{ total_count = 2; artifacts = @(@{ name = 'store-release-source-1'; expired = $false }, @{ name = 'store-release-source-1'; expired = $false }) } -Rejected
-    Invoke-Scenario -Inventory @{ artifacts = @(@{ name = 'store-release-source-2'; expired = $false }) }
+    Invoke-Scenario -Inventory @{ artifacts = @(@{ name = 'store-release-source-2'; expired = $false }) } -FailDownload
     foreach ($source in @(
         @{ runId = '124' }, @{ runAttempt = 2 }, @{ packagingCommit = ('b' * 40) }, @{ releaseChannel = 'nightly' }
     )) { Invoke-Scenario -Source $source -Rejected }

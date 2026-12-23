@@ -55,7 +55,6 @@ $inventory = (& $CommandInvoker @('api', "repos/$Repository/actions/runs/$runId/
 if (@($inventory.artifacts).Count -ne [int]$inventory.total_count) { throw 'Incomplete Store witness inventory.' }
 $name = "store-release-source-$attempt"
 $witnesses = @($inventory.artifacts | Where-Object name -CEQ $name)
-# Ordinary builds and older release workflows did not opt in to this handoff.
 if ($witnesses.Count -eq 0) { return }
 if ($witnesses.Count -ne 1 -or $witnesses[0].expired) { throw 'Missing unique retained Store witness.' }
 $directory = Join-Path ([IO.Path]::GetTempPath()) "gateway-store-request-$([guid]::NewGuid().ToString('N'))"
