@@ -52,7 +52,6 @@ public sealed class StateTransferInvocationTests : IDisposable
         backend.ExecuteBehavior = request =>
         {
             request.ProcessCreated!();
-            // The worker has started and written its result; Ctrl+C arrives before the host reads it.
             RunWorker();
             cancellation.Cancel();
             throw new OperationCanceledException(cancellation.Token);
