@@ -61,6 +61,8 @@ try {
     if (
         $storeScenarios.Count -ne 1 -or
         [string]$storeScenarios[0].delivery_dir -cne 'bundle' -or
+        [string]$storeScenarios[0].channel -cne 'store' -or
+        [string]$storeScenarios[0].artifact -cne 'openclaw-gateway-msix-store-unsigned-bundle' -or
         [string]$storeScenarios[0].candidate_file -cne 'OpenClawGateway.msixbundle'
     ) {
         throw 'The matrix does not cover the authentic Store bundle update.'

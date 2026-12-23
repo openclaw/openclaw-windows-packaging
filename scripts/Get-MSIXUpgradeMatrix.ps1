@@ -86,9 +86,6 @@ for ($index = 0; $index -lt $baselines.Count; $index++) {
     }
 }
 
-# The Store installs this product from a regular bundle. Windows services that
-# registration through a newer bundle, not through one extracted architecture
-# package. Standalone candidates are covered by the identity-reset scenarios.
 $include.Add([pscustomobject]@{
     name = 'Store update · bundle'
     id = 'store-bundle'
