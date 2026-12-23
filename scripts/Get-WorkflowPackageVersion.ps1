@@ -45,10 +45,6 @@ if (-not [string]::IsNullOrWhiteSpace($ReleaseVersion)) {
     }
 
     if ($Store) {
-        # The Store identity has its own upgrade sequence. Reserve the range
-        # above every shipped source-derived version (at most 9999), and use
-        # GitHub's immutable workflow run number across stable and preview runs.
-        # A retry reuses its version; never wrap or reset this sequence.
         $storeVersionOffset = 10000L
         if ($components[0] -lt 1 -or $components[1] -lt 1 -or $components[1] -gt 12) {
             throw 'Store ReleaseVersion must carry the Gateway release year and month.'
