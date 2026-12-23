@@ -75,16 +75,12 @@ if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($configuredHooksP
     )
 }
 
-# Ask Git for the hooks directory rather than composing one. A linked
-# worktree's own Git directory is not where Git looks for hooks; the clone's
-# common hooks directory is, and only Git knows which that is.
 $reportedHooksDirectory =
     & git -C $RepositoryRoot rev-parse --path-format=absolute --git-path hooks 2>$null
 if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($reportedHooksDirectory)) {
     throw "Git did not report a hooks directory for '$RepositoryRoot'."
 }
 
-# Git reports forward slashes even on Windows.
 $hooksDirectory = [System.IO.Path]::GetFullPath($reportedHooksDirectory)
 $targetHook = Join-Path $hooksDirectory $hookName
 
