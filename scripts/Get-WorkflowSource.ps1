@@ -32,9 +32,6 @@ $selectionPolicy = $policy | ConvertTo-Json -Depth 16 | ConvertFrom-Json -Depth 
 $null = Assert-OpenClawSourceText $GatewayVersion 'GatewayVersion' -AllowEmpty
 if ($GatewayVersion -ne '') {
     Assert-OpenClawSourceVersion $GatewayVersion -Channel $ReleaseChannel
-    # The payload selector is an effective one-run policy pin. Release identity
-    # continues from the unmodified stable selector for rollback. An exact
-    # prerelease selects both payload and identity, without resolving a dist-tag.
     $pinName = if ($ReleaseChannel -eq 'stable') { 'stableVersion' } else { 'prereleaseVersion' }
     $selectionPolicy |
         Add-Member -NotePropertyName $pinName -NotePropertyValue $GatewayVersion -Force
