@@ -101,7 +101,6 @@ internal static class GatewayControlOutput
         catch (Exception exception) when (
             exception is IOException or UnauthorizedAccessException or SessionException)
         {
-            // A guest-writable diagnostic must not change a status command's result.
             await output.WriteLineAsync($"Gateway log unavailable: {logPath}").ConfigureAwait(false);
         }
     }
