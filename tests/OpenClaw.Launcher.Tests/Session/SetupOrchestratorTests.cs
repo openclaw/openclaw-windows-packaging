@@ -100,7 +100,6 @@ public sealed class SetupOrchestratorTests : IDisposable
                 Changed: false)
         };
 
-        // Whether ensure reports or throws here belongs to its own tests.
         _ = await Record.ExceptionAsync(() => EnsureAsync(runtime, lifecycle)).ConfigureAwait(true);
 
         Assert.NotEqual(SetupPhase.Ready, runtime.SetupState.Read(runtime.ApplicationId).Record?.Phase);
@@ -215,10 +214,6 @@ public sealed class SetupOrchestratorTests : IDisposable
             SetupEnsureOutcome.Provisioned,
             await EnsureAsync(runtime, new StubLifecycle()).ConfigureAwait(true));
 
-        // The lifecycle lock is not re-entrant: it takes ownership on a fresh
-        // dedicated thread per acquire. If ensure returned still holding it,
-        // the launch that follows would block against this same process until
-        // the acquire timed out.
         using ISessionLockHandle? handle = runtime.LifecycleLock.TryAcquire(TimeSpan.Zero);
         Assert.NotNull(handle);
     }
