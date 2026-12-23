@@ -5,20 +5,20 @@ namespace OpenClaw.Launcher.Tests.Session;
 
 public sealed class AgentShellTests : IDisposable
 {
+    private const string StablePowerShellPath = @"C:\Program Files\PowerShell\7\pwsh.exe";
+    private const string PreviewPowerShellPath = @"C:\Program Files\PowerShell\7-preview\pwsh.exe";
     private readonly string _root = TestDirectory.Create();
 
-    // PowerShell 7 is preferred, the stable release before the preview;
-    // Windows PowerShell is used only when neither machine-wide install exists.
     public static TheoryData<string[], string, string> InstalledShells => new()
     {
         {
-            [AgentShellResolver.PowerShell7Paths[0], AgentShellResolver.PowerShell7Paths[1]],
-            AgentShellResolver.PowerShell7Paths[0],
+            [StablePowerShellPath, PreviewPowerShellPath],
+            StablePowerShellPath,
             "PowerShell 7"
         },
         {
-            [AgentShellResolver.PowerShell7Paths[1]],
-            AgentShellResolver.PowerShell7Paths[1],
+            [PreviewPowerShellPath],
+            PreviewPowerShellPath,
             "PowerShell 7"
         },
         {
