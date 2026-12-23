@@ -118,8 +118,6 @@ public sealed class SetupOrchestratorTests : IDisposable
         SetupEnsureOutcome outcome = await EnsureAsync(runtime, lifecycle).ConfigureAwait(true);
 
         Assert.Equal(SetupEnsureOutcome.Skipped, outcome);
-        // Re-provisioning would replace the recorded session out from under a
-        // gateway that is already running in it.
         Assert.Equal(1, lifecycle.RecoveryInstalls);
         Assert.Equal(sandboxId, runtime.SetupState.Read(runtime.ApplicationId).Record!.SandboxId);
     }
@@ -144,9 +142,6 @@ public sealed class SetupOrchestratorTests : IDisposable
 
         SetupEnsureOutcome outcome = await EnsureAsync(runtime, lifecycle).ConfigureAwait(true);
 
-        // Only an absent marker is provisioned automatically. Silently
-        // reprovisioning here would destroy state the user may be recovering,
-        // and would hide the explicit message that names the right command.
         Assert.Equal(SetupEnsureOutcome.Skipped, outcome);
         Assert.Equal(0, lifecycle.RecoveryInstalls);
         Assert.Equal(phase, runtime.SetupState.Read(runtime.ApplicationId).Record!.Phase);
