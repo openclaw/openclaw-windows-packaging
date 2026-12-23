@@ -77,7 +77,6 @@ public sealed class StateTransferProcessTests : IDisposable
         using var pipe = new NamedPipeServerStream(
             name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
         using var budget = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-        // The descendant holds none of the capture pipes, so draining them cannot reveal it.
         const string script = """
             import { spawn } from "node:child_process";
             const childProgram = `

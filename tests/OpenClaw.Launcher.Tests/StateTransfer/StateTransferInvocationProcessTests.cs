@@ -182,7 +182,6 @@ public sealed class StateTransferInvocationProcessTests : IDisposable
             ?? throw new InvalidOperationException("The fixture needs node.exe on PATH.");
         string requestId = Guid.NewGuid().ToString("N");
         string requestPath = Path.Combine(workspace, $"state-transfer-{requestId}.json");
-        // A dry-run capture reaches the fixture application without writing an archive.
         File.WriteAllText(requestPath, SessionStateTransferProtocol.SerializeRequest(new SessionStateTransferRequest
         {
             RequestId = requestId,
