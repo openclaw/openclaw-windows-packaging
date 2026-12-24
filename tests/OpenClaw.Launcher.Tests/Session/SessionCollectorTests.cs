@@ -3,10 +3,6 @@ using OpenClaw.SessionProtocol;
 
 namespace OpenClaw.Launcher.Tests.Session;
 
-/// <summary>
-/// Drives the real guest collector against real files, because its whole job is
-/// copying files the host cannot otherwise reach.
-/// </summary>
 public sealed class SessionCollectorTests : IDisposable
 {
     private readonly string _root = TestDirectory.Create();
