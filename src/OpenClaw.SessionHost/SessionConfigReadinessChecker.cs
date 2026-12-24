@@ -3,7 +3,6 @@ using OpenClaw.SessionProtocol;
 
 namespace OpenClaw.SessionHost;
 
-/// <summary>Implements the guest-side file-only OpenClaw config check.</summary>
 internal static class SessionConfigReadinessChecker
 {
     private static readonly JsonDocumentOptions DocumentOptions = new()
@@ -55,7 +54,6 @@ internal static class SessionConfigReadinessChecker
             catch (Exception writeException) when (
                 writeException is IOException or UnauthorizedAccessException)
             {
-                // The helper exit code remains the only available signal.
             }
 
             return SessionLaunchProtocol.HelperFailureExitCode;
