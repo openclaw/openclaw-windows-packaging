@@ -228,14 +228,6 @@ internal static class PackageIdentity
         char[]? value);
 }
 
-/// <summary>
-/// Where this installation keeps its own writable state.
-/// </summary>
-/// <remarks>
-/// Every writable path is derived here so nothing duplicates the packaged
-/// versus unpackaged decision, and so tests can redirect the root instead of
-/// touching real profile state.
-/// </remarks>
 internal sealed class HostPaths
 {
     public const string UnpackagedDirectoryName = "OpenClawGatewayMSIX";
@@ -327,9 +319,6 @@ internal sealed class HostPaths
         return new HostPaths(stateRoot, packageFamilyName);
     }
 
-    /// <summary>
-    /// Builds paths rooted at an arbitrary directory, for tests and diagnosis.
-    /// </summary>
     internal static HostPaths ForRoot(string stateRoot, string? packageFamilyName = null) =>
         new(Path.GetFullPath(stateRoot), packageFamilyName);
 }
