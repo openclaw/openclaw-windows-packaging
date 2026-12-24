@@ -2,10 +2,6 @@ using OpenClaw.SessionHost;
 
 namespace OpenClaw.Launcher.Tests.Session;
 
-/// <summary>
-/// Covers the agent's own <c>PATH</c>, which is what makes the packaged Node.js
-/// runtime win over a machine-wide installation.
-/// </summary>
 public sealed class SessionRuntimePathTests
 {
     private const string Runtime =
@@ -84,12 +80,6 @@ public sealed class SessionRuntimePathTests
         Assert.Equal(@"C:\Program Files\nodejs", startInfo.Environment["PATH"]);
     }
 
-    /// <summary>
-    /// Only the guest can compose the agent's <c>NODE_OPTIONS</c>. The host's
-    /// environment values are assigned over the agent's, so a value composed
-    /// on the host would drop whatever the agent set - and the host's own
-    /// <c>NODE_OPTIONS</c> is not the agent's to begin with.
-    /// </summary>
     [Fact]
     public void ALaunchAppendsToTheAgentsOwnNodeOptions()
     {
@@ -107,6 +97,7 @@ public sealed class SessionRuntimePathTests
     public void ALaunchWithoutAgentNodeOptionsUsesJustTheSuffix()
     {
         System.Diagnostics.ProcessStartInfo startInfo = new();
+        startInfo.Environment.Remove("NODE_OPTIONS");
 
         SessionProcessLauncher.AppendNodeOptions(startInfo, "--import file:///C:/p/r.mjs");
 
