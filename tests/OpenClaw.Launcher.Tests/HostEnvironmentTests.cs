@@ -125,9 +125,19 @@ public sealed class HostEnvironmentTests : IDisposable
         false,
         @"C:\Program Files\WindowsApps\fixture",
         @"(line-of-business MSIX, origin LineOfBusiness) at C:\Program Files\WindowsApps\fixture")]
+    [InlineData(
+        nameof(PackageOrigin.DeveloperUnsigned),
+        false,
+        @"C:\fixture\package",
+        @"(unsigned developer registration, origin DeveloperUnsigned) at C:\fixture\package")]
+    [InlineData(
+        nameof(PackageOrigin.Store),
+        null,
+        @"C:\fixture\package",
+        @"(Store-signed, origin Store, development mode unreadable) at C:\fixture\package")]
     public void EachInstallKindIsNamed(
         string origin,
-        bool developmentMode,
+        bool? developmentMode,
         string installPath,
         string expected)
     {
