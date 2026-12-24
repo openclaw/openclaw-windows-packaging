@@ -41,10 +41,6 @@ internal static class PayloadPrewarmNative
         throw new Win32Exception(error);
     }
 
-    // Background mode lowers CPU, I/O, and memory priority for the whole pass.
-    // Windows lets only the process itself enter it, so the worker calls this
-    // and the interactive setup process never does. Returns the Win32 error on
-    // failure.
     public static int? TryEnterBackgroundMode() =>
         SetPriorityClass(GetCurrentProcess(), ProcessModeBackgroundBegin)
             ? null

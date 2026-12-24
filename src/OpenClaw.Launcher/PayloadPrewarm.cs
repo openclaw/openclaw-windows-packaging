@@ -348,11 +348,6 @@ internal static class PayloadPrewarm
             Timeout.InfiniteTimeSpan);
     }
 
-    /// <summary>
-    /// Enters background resource scheduling, then reads the list. Priority
-    /// class alone does not lower file I/O, so a worker that cannot enter
-    /// background mode reads nothing and records why.
-    /// </summary>
     internal static PayloadPrewarmResult RunPass(
         Func<int?> enterBackgroundMode,
         string listPath,
