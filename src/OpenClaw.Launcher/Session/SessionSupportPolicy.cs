@@ -20,9 +20,6 @@ namespace OpenClaw.Launcher.Session;
 /// </remarks>
 internal static class SessionSupportPolicy
 {
-    /// <summary>
-    /// What the user can do about a machine that cannot host a session.
-    /// </summary>
     public const string Remediation =
         "Isolated agent sessions require a newer version of Windows. Install " +
         "the latest Windows updates (Settings > Windows Update), or install a " +
@@ -30,12 +27,8 @@ internal static class SessionSupportPolicy
         "requirements section of the OpenClaw Gateway MSIX README: " +
         "https://github.com/openclaw/openclaw-windows-packaging#requirements";
 
-    /// <summary>
-    /// Throws when this machine cannot host an isolated session.
-    /// </summary>
     /// <exception cref="SessionException">
-    /// The machine cannot host a session. The message carries both the reason
-    /// and <see cref="Remediation"/>.
+    /// <see cref="Remediation"/>
     /// </exception>
     public static void EnsureSupported(
         string? packageFamilyName,
