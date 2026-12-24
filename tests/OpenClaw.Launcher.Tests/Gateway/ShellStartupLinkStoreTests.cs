@@ -2,10 +2,6 @@ using OpenClaw.Launcher.Gateway;
 
 namespace OpenClaw.Launcher.Tests.Gateway;
 
-/// <summary>
-/// Drives the shell's own shortcut object against fixture-owned files, which
-/// is what Explorer reads when it starts Startup-folder items.
-/// </summary>
 public sealed class ShellStartupLinkStoreTests : IDisposable
 {
     private readonly string _root = TestDirectory.Create();
@@ -21,8 +17,10 @@ public sealed class ShellStartupLinkStoreTests : IDisposable
         }
     }
 
-    [Fact]
-    public void AShortcutRoundTripsTheFieldsRecoveryOwns()
+    [Theory]
+    [InlineData("")]
+    [InlineData("--channel \"two words\"")]
+    public void AShortcutRoundTripsTheFieldsRecoveryOwns(string arguments)
     {
         if (!OperatingSystem.IsWindows())
         {
@@ -32,11 +30,16 @@ public sealed class ShellStartupLinkStoreTests : IDisposable
         string target = CreateHelper(Path.Combine(_root, "user name 日本語"));
         string path = Path.Combine(_root, "OpenClaw Gateway OpenClaw.Gateway_test.lnk");
         var store = new ShellStartupLinkStore();
-        StartupLink link = new(target, string.Empty, GatewayPersistenceManager.StartupLinkDescription);
+        StartupLink link = new(target, arguments, GatewayPersistenceManager.StartupLinkDescription);
 
         store.Write(path, link);
 
         Assert.Equal(link, store.Read(path));
+
+        var fixtureStore = new FakeStartupLinkStore();
+        string fixturePath = Path.Combine(_root, "fixture.lnk");
+        fixtureStore.Write(fixturePath, link);
+        Assert.Equal(link, fixtureStore.Read(fixturePath));
     }
 
     [Fact]
