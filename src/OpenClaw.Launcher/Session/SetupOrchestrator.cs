@@ -370,6 +370,14 @@ internal static class SetupOrchestrator
             }
         }
 
+        if (session.SupersededRecord is { } superseded)
+        {
+            // The new record replaces the only local copy of this identity.
+            log(
+                $"Left superseded agent '{superseded.AgentUserName}' " +
+                $"({superseded.AgentUserSid}) in place for `clawctl recover`.");
+        }
+
         SessionRecord record = session.Record;
         string helperPath = runtime.StageHelper(record);
         progress.Report(new ClawCtlProgress(
@@ -396,7 +404,8 @@ internal static class SetupOrchestrator
                 SandboxId: record.SandboxId,
                 Fresh: fresh,
                 RuntimeLocation: SetupRuntimeLocation.IsolatedSession,
-                LocalStateCleared: localStateCleared);
+                LocalStateCleared: localStateCleared,
+                SupersededSession: session.SupersededRecord);
         }
 
         progress.Report(new ClawCtlProgress("Finalizing setup."));
@@ -412,7 +421,8 @@ internal static class SetupOrchestrator
             SandboxId: record.SandboxId,
             Fresh: fresh,
             RuntimeLocation: SetupRuntimeLocation.IsolatedSession,
-            LocalStateCleared: localStateCleared);
+            LocalStateCleared: localStateCleared,
+            SupersededSession: session.SupersededRecord);
     }
 
     private static FreshDiagnosticReport WriteFreshDiagnosticReport(

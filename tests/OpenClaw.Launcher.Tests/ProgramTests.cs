@@ -1455,6 +1455,87 @@ public sealed class ProgramTests : IDisposable
             operation: "IsoSessionOps.ActivateInstance",
             nativeCode: "0x80070005");
 
+    // Issue #288: once Windows forgot the recorded agent user, status advised
+    // `clawctl setup --fresh`, which clears the record naming the previous
+    // agent, and `openclaw` repeated the OS's `IsoSessionCli.exe create-user`
+    // advice. Plain setup followed by recover keeps that agent's state.
+    [Fact]
+    public async Task StaleRecordedSessionPointsAtSetupAndRecoverRatherThanAReset()
+    {
+        SessionRuntime runtime = await SetUpSessionAsync();
+        _lastSessionBackend!.StartFailure = WindowsForgotTheAgentUser();
+        using var output = new StringWriter();
+
+        int statusExitCode = await Program.RunControlAsync(
+            new HostOptions(null, null, []),
+            ["status"],
+            _ => { },
+            output,
+            TextWriter.Null,
+            installationLifecycle: new FailingFreshLifecycle(runtime));
+        RecordedSessionMissingException failure =
+            await Assert.ThrowsAsync<RecordedSessionMissingException>(
+                () => RunAgentOnSupportedHostAsync(runtime));
+
+        string status = FlattenRenderedText(output.ToString());
+        Assert.Equal(1, statusExitCode);
+        Assert.Contains("Run: clawctl setup", status, StringComparison.Ordinal);
+        Assert.Contains("clawctl recover", status, StringComparison.Ordinal);
+        Assert.DoesNotContain("--fresh", status, StringComparison.Ordinal);
+        Assert.Contains("agent agent_1", failure.Message, StringComparison.Ordinal);
+        Assert.Contains("`clawctl setup`", failure.Message, StringComparison.Ordinal);
+        Assert.Contains("`clawctl recover`", failure.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("IsoSessionCli", failure.Message, StringComparison.Ordinal);
+        Assert.Same(_lastSessionBackend.StartFailure, failure.InnerException);
+    }
+
+    [Fact]
+    public async Task SetupThatReplacesAStaleSessionNamesThePreviousAgentForRecovery()
+    {
+        SessionRuntime runtime = await SetUpSessionAsync();
+        _lastSessionBackend!.StartFailureForSandbox = sandboxId =>
+            sandboxId.Value == "iso:sandbox1" ? WindowsForgotTheAgentUser() : null;
+        List<string> log = [];
+        using var output = new StringWriter();
+
+        int exitCode = await Program.RunControlAsync(
+            new HostOptions(
+                Path.Combine(_testDirectory, "app"),
+                Path.Combine(_testDirectory, "node-v24.15.0-win-x64.zip"),
+                []),
+            ["setup"],
+            log.Add,
+            output,
+            TextWriter.Null,
+            new StubbedRecoveryLifecycle(runtime));
+
+        string text = FlattenRenderedText(output.ToString());
+        Assert.True(exitCode == 0, text);
+        Assert.Equal("iso:sandbox2", runtime.Coordinator.GetRecordedStatus().Record!.SandboxId);
+        Assert.Contains("Previous agent: agent_1", text, StringComparison.Ordinal);
+        Assert.Contains("Run: clawctl recover", text, StringComparison.Ordinal);
+        Assert.Contains(
+            "Left superseded agent 'agent_1' (S-1-5-21-0-0-0-1001) in place for `clawctl recover`.",
+            log);
+        Assert.DoesNotContain(
+            _lastSessionBackend.Calls,
+            call => call.StartsWith("deprovision", StringComparison.Ordinal));
+    }
+
+    // The message and remediation Windows returned in the #288 report.
+    private static MxcException WindowsForgotTheAgentUser() =>
+        new(
+            MxcErrorCode.StaleId,
+            "The provision was not found. No provisioned agent user found for this agent " +
+            "user name. Provision an agent user first with 'IsoSessionCli.exe create-user', " +
+            "then retry. (native code 0x80070490)",
+            "StaleId",
+            operation: "IsoSessionOps.StartSessionAsync",
+            nativeCode: "0x80070490",
+            remediation:
+                "No provisioned agent user found for this agent user name. Provision an " +
+                "agent user first with 'IsoSessionCli.exe create-user', then retry.");
+
     [Fact]
     public async Task TeardownRequiresForceBeforeRemovingTheSession()
     {
