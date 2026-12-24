@@ -42,13 +42,32 @@ public sealed class HostPathsTests
     {
         HostPaths paths = HostPaths.Create(@"C:\local", null);
 
-        Assert.StartsWith(paths.StateRoot, paths.LogPath, StringComparison.Ordinal);
-        Assert.StartsWith(paths.StateRoot, paths.SessionStatePath, StringComparison.Ordinal);
-        Assert.StartsWith(
-            paths.StateRoot,
+        string rootPrefix = paths.StateRoot + Path.DirectorySeparatorChar;
+        string[] files =
+        [
+            paths.LogPath,
+            paths.PreResetReportPath,
+            paths.SessionStatePath,
+            paths.SetupStatePath,
+            paths.GatewayLauncherPath,
+            paths.GatewayStatePath,
             paths.GatewayGuidanceStatePath,
-            StringComparison.Ordinal);
+            paths.CompletionCachePath,
+            paths.GatewayConfigurationPath,
+        ];
+
+        Assert.All(files, path => Assert.StartsWith(rootPrefix, Path.GetFullPath(path), StringComparison.Ordinal));
         Assert.NotEqual(paths.LogPath, paths.SessionStatePath);
+    }
+
+    [Fact]
+    public void RedirectedRootResolvesTheDirectoryAndKeepsThePackageFamily()
+    {
+        HostPaths paths = HostPaths.ForRoot(@"C:\fixture\scratch\..\state", "OpenClaw.Gateway_abc123");
+
+        Assert.Equal(@"C:\fixture\state", paths.StateRoot);
+        Assert.Equal("OpenClaw.Gateway_abc123", paths.PackageFamilyName);
+        Assert.Equal(paths.StateRoot, Path.GetDirectoryName(paths.SessionStatePath));
     }
 
     [Fact]
