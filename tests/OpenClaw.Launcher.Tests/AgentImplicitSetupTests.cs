@@ -6,10 +6,6 @@ using OpenClaw.SessionProtocol;
 
 namespace OpenClaw.Launcher.Tests;
 
-/// <summary>
-/// What an <c>openclaw</c> launch does about setup on a machine that has never
-/// been prepared.
-/// </summary>
 public sealed class AgentImplicitSetupTests : IDisposable
 {
     private readonly string _root = TestDirectory.Create();
@@ -318,11 +314,6 @@ public sealed class AgentImplicitSetupTests : IDisposable
             _backend);
     }
 
-    /// <summary>
-    /// Supplies the runtime under test and a recovery install that never
-    /// touches a real scheduled task. Everything the launch route must not use
-    /// throws.
-    /// </summary>
     private sealed class StubLifecycle(SessionRuntime runtime) : IInstallationLifecycle
     {
         public int RecoveryInstalls { get; private set; }
