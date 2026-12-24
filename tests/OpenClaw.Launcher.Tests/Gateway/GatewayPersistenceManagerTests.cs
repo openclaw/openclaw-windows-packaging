@@ -592,8 +592,6 @@ public sealed class GatewayPersistenceManagerTests : IDisposable
     [Fact]
     public async Task TheWindowsScriptHostGenerationIsReportedThenMigratedToTheHelper()
     {
-        // The shipped generation: a wscript logon task, its launcher and
-        // activation script, and a Startup WSF that a refused registration left.
         GatewayPersistenceManager manager = CreateManager();
         string legacyFallback = Path.ChangeExtension(manager.FallbackPath, ".wsf");
         await File.WriteAllTextAsync(LegacyLauncherPath, LegacyScriptHostLauncher, Encoding.Unicode);
@@ -672,10 +670,6 @@ public sealed class GatewayPersistenceManagerTests : IDisposable
     [Fact]
     public async Task AnUnownedLegacyFallbackCmdDoesNotMakeTheInstalledFallbackNeedAttention()
     {
-        // Registration is refused, so the Startup-folder shortcut is the lane. A
-        // CMD with the legacy name that this installation did not generate is
-        // the user's file: install preserves it, so status must not demand a
-        // reinstall that cannot remove it.
         _scheduler.RegisterResult = GatewayTaskOperation.Failure("Access is denied.");
         GatewayPersistenceManager manager = CreateManager();
         string unowned = Path.ChangeExtension(manager.FallbackPath, ".cmd");
