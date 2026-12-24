@@ -162,7 +162,8 @@ public sealed class GatewayControllerTests : IDisposable
     private GatewayController CreateController(
         GatewayStateStore? store = null,
         TimeProvider? clock = null,
-        ISessionLock? lifecycleLock = null)
+        ISessionLock? lifecycleLock = null,
+        Func<SessionRecord, CancellationToken, Task>? prepareArtifacts = null)
     {
         var sessionStore = new SessionStateStore(Path.Combine(_root, "session.json"));
         if (sessionStore.Read(ApplicationId).Fault == SessionStateFault.Missing)
@@ -191,7 +192,8 @@ public sealed class GatewayControllerTests : IDisposable
             lifecycleLock ?? new AlwaysFreeLock(),
             _ => { },
             (_, _) => Task.CompletedTask,
-            clock);
+            clock,
+            prepareArtifacts);
     }
 
     private static SessionInspectResult Healthy() => new()
@@ -496,6 +498,35 @@ public sealed class GatewayControllerTests : IDisposable
         Assert.Equal(GatewayState.Unknown, report.State);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task InspectionFailurePreservesUnknownAndReportsOnlyVerifiedHelperAbsence(bool stagedHelperMissing)
+    {
+        RecordGateway();
+        _client.DuringInspection = () => throw (stagedHelperMissing
+            ? new StagedSessionHelperMissingException()
+            : new SessionException("The launch attempt has no usable supervisor receipt."));
+        GatewayStatusReport report = await CreateController().GetStatusAsync("helper.exe", CancellationToken.None);
+        Assert.Equal(GatewayState.Unknown, report.State);
+        Assert.Equal(stagedHelperMissing ? "staged-helper-missing" : null, report.InspectionReason);
+        using var output = new StringWriter();
+        ClawCtlJson.WriteResult(output, new GatewayCommandResult(
+            "status", report.State, report.Message, report.Detail, 1, InspectionReason: report.InspectionReason));
+        using var json = System.Text.Json.JsonDocument.Parse(output.ToString());
+        Assert.False(json.RootElement.GetProperty("ok").GetBoolean());
+        if (stagedHelperMissing)
+        {
+            var gateway = json.RootElement.GetProperty("gateway");
+            Assert.Equal("unknown", gateway.GetProperty("state").GetString());
+            Assert.Equal("staged-helper-missing", gateway.GetProperty("inspectionReason").GetString());
+        }
+        else
+        {
+            Assert.False(json.RootElement.TryGetProperty("gateway", out _));
+        }
+    }
+
     [Fact]
     public async Task AnUnreadableRecordIsUnknownRatherThanNotStarted()
     {
@@ -732,6 +763,40 @@ public sealed class GatewayControllerTests : IDisposable
             .StartAsync("helper.exe", CancellationToken.None);
 
         Assert.True(result.Record.AutostartDisabled);
+    }
+
+    [Fact]
+    public async Task RestartArtifactPreparationFailurePreservesRunningGatewayAndRecord()
+    {
+        RecordGateway(autostartDisabled: true);
+        _client.Inspection = Healthy();
+        string before = File.ReadAllText(Path.Combine(_root, "gateway.json"));
+        var failure = new SessionException("Package artifacts could not be prepared.");
+        var controller = CreateController(prepareArtifacts: (_, _) => throw failure);
+
+        Assert.Same(failure, await Assert.ThrowsAsync<SessionException>(() =>
+            controller.RestartAsync("helper.exe", CancellationToken.None)));
+        Assert.DoesNotContain(_client.Calls, call => call.StartsWith("stop:", StringComparison.Ordinal));
+        Assert.DoesNotContain("start", _client.Calls);
+        Assert.Equal(before, File.ReadAllText(Path.Combine(_root, "gateway.json")));
+    }
+
+    [Fact]
+    public async Task RestartPreparesReplacementArtifactsOnlyOnceBeforeStopping()
+    {
+        RecordGateway(autostartDisabled: true);
+        _client.Inspection = Healthy();
+        var controller = CreateController(prepareArtifacts: (_, _) =>
+        {
+            _client.Calls.Add("prepare-artifacts");
+            return Task.CompletedTask;
+        });
+
+        GatewayRestartResult result = await controller.RestartAsync("helper.exe", CancellationToken.None);
+        Assert.True(result.Stop.Stopped);
+        Assert.Equal(GatewayState.Running, result.Start!.State);
+        Assert.True(result.Start.Record.AutostartDisabled);
+        Assert.Equal(["prepare-artifacts", "inspect:1234", "stop:1234", "start", "inspect:1234"], _client.Calls);
     }
 
     [Fact]

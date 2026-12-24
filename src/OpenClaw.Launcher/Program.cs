@@ -344,7 +344,7 @@ internal static class Program
             errorIsProcessConsoleWriter,
             errorIsInteractive).ConfigureAwait(false);
         Session.SessionRecord record =
-            await runtime.StartForExecutionAsync(CancellationToken.None)
+            await runtime.StartForExecutionAsync(options, CancellationToken.None)
                 .ConfigureAwait(false);
         string agentNodePath = runtime.RequireAgentNodePath(
             options.RequirePackagedNodeArchivePath());
@@ -611,7 +611,8 @@ internal static class Program
         {
             if (outputOptions.Json)
             {
-                ClawCtlJson.WriteResult(output, result);
+                ClawCtlJson.WriteResult(output, result,
+                    Gateway.GatewayRecoveryPayload.Read(options.PackagedApplicationDirectory));
             }
             else
             {
@@ -654,7 +655,8 @@ internal static class Program
                 port,
                 Launch: result.Record.AttemptId is string attemptId
                     ? new Gateway.GatewayLaunchReceipt(attemptId, result.Created ? "created" : "adopted")
-                    : null));
+                    : null,
+                Maintenance: result.Maintenance));
         }
 
         IReadOnlyDictionary<string, string> CompanionEnvironment(
@@ -738,6 +740,8 @@ internal static class Program
                     return WriteResult(result);
                 },
                 Setup = RunSetupCommandAsync,
+                PassiveStatus = _ => Task.FromResult(WriteResult(
+                    Gateway.GatewayPassiveInspection.ReadPassive(GetSessionRuntime(), options))),
                 Status = async cancellationToken =>
                 {
                     StatusCommandResult result = await NarrateOperationAsync(
@@ -781,7 +785,8 @@ internal static class Program
                                     Session.SessionCoordinator.MayLocateProvision(setup)
                                     ? Session.SessionCoordinator.DescribeUnownedSetupEvidence(
                                         runtime.SetupState.FilePath)
-                                    : null);
+                                    : null,
+                                Gateway.GatewayRecoveryPayload.Read(options.PackagedApplicationDirectory));
                         }).ConfigureAwait(false);
                     return WriteResult(result);
                 },
@@ -867,7 +872,7 @@ internal static class Program
                         }
 
                         Session.SessionRecord record =
-                            await runtime.StartForExecutionAsync(cancellationToken)
+                            await runtime.StartForExecutionAsync(options, cancellationToken)
                                 .ConfigureAwait(false);
                         string applicationDirectory =
                             options.RequirePackagedApplicationDirectory();
@@ -1117,7 +1122,9 @@ internal static class Program
                                 StateTransfer: stateTransfer,
                                 Launch: result.Record?.AttemptId is string attemptId
                                     ? new Gateway.GatewayLaunchReceipt(attemptId)
-                                    : null);
+                                    : null,
+                                Maintenance: result.Maintenance,
+                                InspectionReason: result.InspectionReason);
                         }).ConfigureAwait(false);
                     return WriteResult(commandResult);
                 },
@@ -1196,7 +1203,7 @@ internal static class Program
                                 "Companion did not provide a token on standard input.");
                         }
                         Session.SessionRuntime runtime = GetSessionRuntime();
-                        Session.SessionRecord record = await runtime.StartForExecutionAsync(cancellationToken)
+                        Session.SessionRecord record = await runtime.StartForExecutionAsync(options, cancellationToken)
                             .ConfigureAwait(false);
                         using Session.ISessionLockHandle handle = runtime.AcquireLifecycleLock();
                         record = runtime.RequireSetup();
@@ -1322,7 +1329,7 @@ internal static class Program
         CancellationToken cancellationToken)
     {
         Session.SessionRecord record = runtime.RequireSetup();
-        record = await runtime.StartForExecutionAsync(cancellationToken)
+        record = await runtime.StartForExecutionAsync(options, cancellationToken)
             .ConfigureAwait(false);
         string helperPath = runtime.RequireStagedHelper(record);
         string applicationDirectory = options.RequirePackagedApplicationDirectory();

@@ -45,6 +45,7 @@ internal sealed partial class StateTransferCoordinator
             _ = runtime.RequireSetup();
             SessionRecord record = await runtime.Coordinator
                 .StartRecordedAsync(cancellationToken).ConfigureAwait(false);
+            await runtime.PrepareArtifactsUnderLockAsync(record, _options, cancellationToken).ConfigureAwait(false);
             return await CaptureBackupUnderLockAsync(
                 runtime, record, destination, options.DryRun, cancellationToken).ConfigureAwait(false);
         }

@@ -22,6 +22,7 @@ internal sealed record GatewayStartRequest(
     public string? WorkingDirectory { get; init; }
 
     public string AttemptId { get; init; } = Guid.NewGuid().ToString("N");
+    public bool CaptureMaintenance { get; init; }
 }
 
 /// <summary>The identity of a gateway that was started.</summary>
@@ -129,6 +130,10 @@ internal sealed class SessionGatewayClient : ISessionGatewayClient
         var arguments = new List<string>(nodeArguments);
         arguments.Add("gateway");
         arguments.Add("run");
+        if (request.CaptureMaintenance)
+        {
+            arguments.Add("--json");
+        }
         if (request.Port is int port)
         {
             arguments.Add("--port");
@@ -138,6 +143,7 @@ internal sealed class SessionGatewayClient : ISessionGatewayClient
         var launch = new SessionLaunchRequest
         {
             RequestId = generation,
+            CaptureGatewayMaintenance = request.CaptureMaintenance,
             Mode = SessionLaunchMode.Detached,
             Executable = request.NodePath,
             Arguments = arguments,

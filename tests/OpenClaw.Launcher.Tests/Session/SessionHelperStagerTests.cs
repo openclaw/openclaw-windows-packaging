@@ -68,6 +68,28 @@ public sealed class SessionHelperStagerTests : IDisposable
         Assert.Contains("clawctl setup", failure.Message, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ActiveInspectionDistinguishesAbsentFromMismatchingStagedCopy(bool mismatched)
+    {
+        string source = Path.Combine(_root, "helper.exe");
+        File.WriteAllText(source, "current");
+        string workspace = Path.Combine(_root, "workspace");
+        string staged = SessionHelperStager.ResolveStagedPath(workspace);
+        Directory.CreateDirectory(Path.GetDirectoryName(staged)!);
+        if (mismatched)
+        {
+            File.WriteAllText(staged, "changed");
+        }
+
+        SessionException error = Assert.ThrowsAny<SessionException>(() =>
+            SessionHelperStager.RequireStaged(source, workspace));
+        Assert.Equal(!mismatched, error is StagedSessionHelperMissingException);
+        Assert.Contains(mismatched ? "does not match this package version" : "has not been staged", error.Message, StringComparison.Ordinal);
+        Assert.Equal(mismatched, File.Exists(staged));
+    }
+
     [Fact]
     public void MissingPackagedHelperIsReportedBeforeStaging()
     {

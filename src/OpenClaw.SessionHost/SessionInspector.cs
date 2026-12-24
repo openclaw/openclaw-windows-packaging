@@ -127,6 +127,7 @@ internal static class SessionInspector
                 StartTimeMatches = matches,
                 SupervisorState = supervisor?.State,
                 SupervisorDetail = supervisor?.Detail,
+                Maintenance = supervisor?.Maintenance,
                 PortListening = request.Port is int probe
                     ? GuestProcessObserver.AnythingListeningOn(probe)
                     : owned.Count > 0,
@@ -240,7 +241,8 @@ internal static class SessionInspector
         {
             RequestId = request.RequestId,
             SupervisorState = supervisor?.State,
-            SupervisorDetail = supervisor?.Detail
+            SupervisorDetail = supervisor?.Detail,
+            Maintenance = supervisor?.Maintenance
         };
     }
 

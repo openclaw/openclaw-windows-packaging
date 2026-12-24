@@ -269,11 +269,13 @@ internal sealed partial class GatewayRuntime
             : null;
 
     private static string? GatewayLaunchStem(string fileName) =>
-        fileName.EndsWith(GatewayStatusSuffix, StringComparison.OrdinalIgnoreCase)
-            ? fileName[..^GatewayStatusSuffix.Length]
-            : fileName.EndsWith(GatewayLogSuffix, StringComparison.OrdinalIgnoreCase)
-                ? fileName[..^GatewayLogSuffix.Length]
-                : null;
+        fileName.EndsWith(".log.stdout.log", StringComparison.OrdinalIgnoreCase)
+            ? fileName[..^".log.stdout.log".Length]
+            : fileName.EndsWith(GatewayStatusSuffix, StringComparison.OrdinalIgnoreCase)
+                ? fileName[..^GatewayStatusSuffix.Length]
+                : fileName.EndsWith(GatewayLogSuffix, StringComparison.OrdinalIgnoreCase)
+                    ? fileName[..^GatewayLogSuffix.Length]
+                    : null;
 
     internal static string ResolveBundlePath(
         string? requestedPath,

@@ -68,10 +68,13 @@ public sealed class StateTransferScenarioTests : IDisposable
             ExecutablePath = Path.Combine(Current, "node.exe"),
             Version = "24.20.0",
             ArchiveName = "node-v24.20.0-win-x64.zip"
-        }, startupEnabled: false);
+        }, startupEnabled: false, Path.Combine(_root, "package", "app"));
         _ = _runtime.StageHelper(record);
         _options = new HostOptions(Path.Combine(_root, "package", "app"),
             Path.Combine(_root, "package", "node-v24.20.0-win-x64.zip"), []);
+        Directory.CreateDirectory(_options.PackagedApplicationDirectory!);
+        File.WriteAllText(Path.Combine(_options.PackagedApplicationDirectory!, "openclaw.mjs"), "// fixture");
+        File.WriteAllText(_options.PackagedNodeArchivePath!, "fixture archive");
         _backend.Calls.Clear();
         _backend.ExecuteBehavior = _ =>
         {

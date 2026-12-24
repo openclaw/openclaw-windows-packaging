@@ -22,6 +22,7 @@ internal sealed partial class StateTransferCoordinator
             using ISessionLockHandle lifecycle = AcquireLock(runtime);
             _ = runtime.RequireSetup();
             SessionRecord record = await runtime.Coordinator.StartRecordedAsync(cancellationToken).ConfigureAwait(false);
+            await runtime.PrepareArtifactsUnderLockAsync(record, _options, cancellationToken).ConfigureAwait(false);
             SessionStateTransferResult current = await InspectAsync(runtime, record, cancellationToken).ConfigureAwait(false);
             if (current.Pending)
             {

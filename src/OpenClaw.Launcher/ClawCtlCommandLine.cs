@@ -11,6 +11,7 @@ internal sealed record ClawCtlHandlers
     public Func<RecoverOptions, CancellationToken, Task<int>>? Recover { get; init; }
     public required Func<SetupOptions, CancellationToken, Task<int>> Setup { get; init; }
     public required Func<CancellationToken, Task<int>> Status { get; init; }
+    public Func<CancellationToken, Task<int>>? PassiveStatus { get; init; }
     public required Func<string?, CancellationToken, Task<int>> CollectLogs { get; init; }
     public required Func<bool, CancellationToken, Task<int>> Teardown { get; init; }
     public Func<CancellationToken, Task<int>> Open { get; init; } = _ => Task.FromResult(1);
@@ -132,12 +133,19 @@ internal static partial class ClawCtlCommandLine
             StatusCommandName,
             "Show whether the session, gateway, and sign-in recovery are ready.");
         Option<bool> statusJson = CreateJsonOption();
+        Option<bool> passiveStatus = new("--passive")
+        {
+            Description = "Read host records without starting MXC or requiring the session helper."
+        };
         status.Options.Add(statusJson);
+        status.Options.Add(passiveStatus);
         status.SetAction((parsed, cancellationToken) =>
         {
             outputOptions.Json = IsJsonRequested(parsed, rootJson, statusJson);
             outputOptions.NoColor = parsed.GetValue(noColor);
-            return handlers.Status(cancellationToken);
+            return parsed.GetValue(passiveStatus)
+                ? (handlers.PassiveStatus ?? throw new InvalidOperationException("The passive status handler is not registered."))(cancellationToken)
+                : handlers.Status(cancellationToken);
         });
         Option<string?> outputPath = new("--output")
         {

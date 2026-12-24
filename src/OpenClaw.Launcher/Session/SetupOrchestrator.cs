@@ -400,7 +400,7 @@ internal static class SetupOrchestrator
         }
 
         progress.Report(new ClawCtlProgress("Finalizing setup."));
-        runtime.CompleteSetup(record, agentRuntime, startupEnabled: true);
+        runtime.CompleteSetup(record, agentRuntime, startupEnabled: true, applicationDirectory);
         lifecycle.StartPayloadPrewarm(log);
         return new SetupCommandResult(
             0,

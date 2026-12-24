@@ -59,6 +59,12 @@ internal static class ClawCtlConsole
             case StatusCommandResult status:
                 WriteStatus(view, status);
                 break;
+            case PassiveStatusCommandResult passive:
+                view.Row("Session", new Text(passive.Host.SessionState));
+                view.Row("Gateway", new Text(passive.Host.GatewayState));
+                view.Row("Observation", new Text("Host records only; live state was not inspected."));
+                view.Row("Reason", new Text(passive.Host.Reason));
+                break;
             case CollectLogsCommandResult logs:
                 WriteCollectLogs(view, logs);
                 literalLine = logs.Bundle.BundlePath;

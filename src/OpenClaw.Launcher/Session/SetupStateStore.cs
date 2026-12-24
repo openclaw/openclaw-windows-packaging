@@ -53,6 +53,9 @@ internal sealed record SetupRecord
     /// </summary>
     [JsonPropertyName("agentNativeRoot")]
     public string? AgentNativeRoot { get; init; }
+
+    [JsonPropertyName("preparedApplicationDirectory")]
+    public string? PreparedApplicationDirectory { get; init; }
 }
 
 /// <summary>Why the explicit setup marker could not be used.</summary>

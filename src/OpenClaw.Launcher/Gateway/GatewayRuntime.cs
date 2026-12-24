@@ -222,7 +222,8 @@ internal sealed partial class GatewayRuntime
                 applicationDirectory,
                 launch.Port)
             {
-                WorkingDirectory = launch.WorkingDirectory
+                WorkingDirectory = launch.WorkingDirectory,
+                CaptureMaintenance = GatewayRecoveryPayload.Read(applicationDirectory).DoctorUpdatePhaseProtocol == 1
             });
         }
 
@@ -242,7 +243,8 @@ internal sealed partial class GatewayRuntime
             session.LifecycleLock,
             record => session.StageHelper(record),
             RequireNoPendingActivationAsync,
-            clock);
+            clock,
+            (record, token) => session.PrepareArtifactsUnderLockAsync(record, options, token));
 
         async Task RequireNoPendingActivationAsync(SessionRecord record, CancellationToken cancellationToken)
         {

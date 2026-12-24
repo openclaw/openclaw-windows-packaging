@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Text.Json;
+using OpenClaw.Launcher.Gateway;
 using OpenClaw.SessionHost;
 using OpenClaw.SessionProtocol;
 
@@ -117,6 +119,72 @@ public sealed partial class SessionSupervisorTests : IDisposable
     public void TheApplicationsExitCodeIsReturned()
     {
         Assert.Equal(7, RunSupervisor(Request("/c", "exit 7")));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TypedMaintenanceSurvivesSupervisorInspectionAndPackageJsonWithoutRawDiagnosticText(bool newer)
+    {
+        string direction = newer ? "newer" : "older";
+        string action = newer ? "upgrade" : "repair";
+        int found = newer ? 99 : 1;
+        string receipt = $$$$"""
+            {"ok":false,"error":{"code":"gateway.maintenance_required","message":"private path C:\\private\\auth",
+            "maintenance":{"version":1,"direction":"{{{{direction}}}}",
+            "stores":[{"kind":"agent","foundVersion":{{{{found}}}},"supportedVersion":44}],"action":"{{{{action}}}}"}}}
+            """;
+        string path = Path.Combine(_root, "receipt.json");
+        File.WriteAllText(path, receipt);
+        Assert.Equal(direction, SessionGatewayMaintenanceProtocol.ReadReceipt(receipt).Direction);
+        SessionLaunchRequest request = Request("/d", "/c", "type receipt.json & exit /b 78") with
+        {
+            CaptureGatewayMaintenance = true,
+            RestartHandoffArguments = ["must-not-run-after-maintenance"]
+        };
+
+        Assert.Equal(78, RunSupervisor(request));
+        SessionSupervisorStatus supervisor = SessionInspectProtocol.ReadStatus(File.ReadAllText(StatusPath));
+        Assert.True(supervisor.Maintenance is not null,
+            $"{supervisor.Detail}: {File.ReadAllText(LogPath + ".stdout.log")}");
+        SessionInspectResult inspection = SessionInspector.Inspect(new SessionInspectRequest
+        {
+            RequestId = "inspection",
+            ProcessId = Environment.ProcessId,
+            StatusPath = StatusPath
+        }, File.ReadAllText, probeAccess: _ => throw new ArgumentException("Fixture process has exited."));
+        SessionInspectResult roundTrip = SessionInspectProtocol.ReadResult(
+            SessionInspectProtocol.SerializeResult(inspection));
+        using var output = new StringWriter();
+        ClawCtlJson.WriteResult(output, new GatewayCommandResult(
+            "status", GatewayState.Stopped, "Gateway stopped.", null, 1, Maintenance: roundTrip.Maintenance));
+        using JsonDocument document = JsonDocument.Parse(output.ToString());
+        JsonElement maintenance = document.RootElement.GetProperty("gateway").GetProperty("maintenance");
+        Assert.Equal(direction, maintenance.GetProperty("direction").GetString());
+        Assert.Equal(action, maintenance.GetProperty("action").GetString());
+        Assert.Equal(found, maintenance.GetProperty("stores")[0].GetProperty("foundVersion").GetInt32());
+        Assert.DoesNotContain("private", output.ToString(), StringComparison.Ordinal);
+        Assert.False(roundTrip.ProcessFound);
+    }
+
+    [Theory]
+    [InlineData("""{"ok":false,"error":{"code":"gateway.maintenance_required","maintenance":{"version":2,"direction":"older","stores":[],"action":"repair"}}}""")]
+    [InlineData("""{"ok":false,"error":{"code":"gateway.maintenance_required","maintenance":{"version":1,"direction":"newer","stores":[],"action":"repair"}}}""")]
+    [InlineData("""{"ok":false,"error":{"code":"gateway.maintenance_required","maintenance":{"version":1,"direction":"older","stores":[{"kind":"agent"}],"action":"repair"}}}""")]
+    [InlineData("gateway.maintenance_required newer-schema")]
+    public void UnversionedOrInconsistentMaintenanceNeverBecomesTypedState(string receipt)
+    {
+        File.WriteAllText(Path.Combine(_root, "receipt.json"), receipt);
+        SessionLaunchRequest request = Request("/d", "/c", "type receipt.json & exit /b 78") with
+        {
+            CaptureGatewayMaintenance = true
+        };
+
+        Assert.Equal(78, RunSupervisor(request));
+        SessionSupervisorStatus status = SessionInspectProtocol.ReadStatus(File.ReadAllText(StatusPath));
+
+        Assert.Null(status.Maintenance);
+        Assert.Contains("typed maintenance receipt unavailable", status.Detail, StringComparison.Ordinal);
     }
 
     [Fact]
