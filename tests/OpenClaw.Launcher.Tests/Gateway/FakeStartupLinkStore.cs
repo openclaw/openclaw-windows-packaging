@@ -3,10 +3,7 @@ using OpenClaw.Launcher.Gateway;
 namespace OpenClaw.Launcher.Tests.Gateway;
 
 /// <summary>
-/// Stores a shortcut's owned fields as a small text file at the shortcut's
-/// path, so persistence tests keep real file existence, locking, and deletion
-/// without the Windows shell. <see cref="ShellStartupLinkStoreTests"/> proves
-/// the shell implementation round-trips the same fields.
+/// <see cref="ShellStartupLinkStoreTests"/>
 /// </summary>
 internal sealed class FakeStartupLinkStore : IStartupLinkStore
 {
