@@ -66,8 +66,6 @@ public sealed class SessionGuestCommandLineTests : IDisposable
                 Environment.GetFolderPath(Environment.SpecialFolder.System),
                 "cmd.exe"),
 
-            // Arguments, not ArgumentList: the point is to reproduce a raw
-            // command line rather than let .NET re-quote it.
             Arguments = terminalGate
                 ? "/d /q /c set /p \"__mxc_pty_start_gate=\" & ver >nul & " + commandLine
                 : "/c " + commandLine,
@@ -100,7 +98,6 @@ public sealed class SessionGuestCommandLineTests : IDisposable
         (int exitCode, string output, string error) = Dispatch(
             SessionExecutor.BuildGuestCommandLine(probe, request));
 
-        // The measured failure was exit 1 with 'C:\Program' is not recognized.
         Assert.Equal(0, exitCode);
         Assert.Empty(error);
         Assert.Contains("STARTED", output, StringComparison.Ordinal);
@@ -118,9 +115,6 @@ public sealed class SessionGuestCommandLineTests : IDisposable
 
         Assert.Equal(0, exitCode);
 
-        // A truncated path here would send the helper looking for a request
-        // file that does not exist, which surfaces much later as "the session
-        // did not report a launch result".
         Assert.Contains($"REQUEST={request}", output, StringComparison.Ordinal);
     }
 
