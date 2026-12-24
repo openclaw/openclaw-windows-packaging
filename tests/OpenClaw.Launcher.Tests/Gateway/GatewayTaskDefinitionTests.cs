@@ -12,6 +12,9 @@ public sealed class GatewayTaskIdentityTests
         GatewayTaskIdentity second = GatewayTaskIdentity.Create("Public_abc", "S-1-5-21-2");
         GatewayTaskIdentity other = GatewayTaskIdentity.Create("Internal_abc", "S-1-5-21-1");
 
+        Assert.All(
+            new[] { first, second, other },
+            identity => Assert.DoesNotContain("\\", identity.Name, StringComparison.Ordinal));
         Assert.NotEqual(first.Name, second.Name);
         Assert.NotEqual(first.Name, other.Name);
     }
@@ -21,8 +24,6 @@ public sealed class GatewayTaskIdentityTests
     [InlineData("Public_abc", "DOMAIN\\user")]
     public void ABackslashInANameComponentIsRejected(string packageFamilyName, string sid)
     {
-        // Task Scheduler reads a backslash as a folder separator, so such a
-        // name would silently address a different folder.
         Assert.Throws<ArgumentException>(
             () => GatewayTaskIdentity.Create(packageFamilyName, sid));
     }

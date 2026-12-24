@@ -40,8 +40,6 @@ internal sealed record GatewayTaskIdentity
         ArgumentException.ThrowIfNullOrWhiteSpace(packageFamilyName);
         ArgumentException.ThrowIfNullOrWhiteSpace(userSid);
 
-        // Task Scheduler treats a backslash as a folder separator, so a name
-        // carrying one would silently address a different folder.
         if (packageFamilyName.Contains('\\', StringComparison.Ordinal) ||
             userSid.Contains('\\', StringComparison.Ordinal))
         {
