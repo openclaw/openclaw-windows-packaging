@@ -6,10 +6,6 @@ public sealed class MxcReadinessTests : IDisposable
 {
     private readonly string _testDirectory = TestDirectory.Create();
 
-    /// <summary>
-    /// Stands in for a host whose backend detector cannot run, which is the
-    /// case whenever the runtime itself is missing.
-    /// </summary>
     private static Task<MxcBackendProbe> BackendUnreachable(
         MxcRuntimeLocation location,
         CancellationToken cancellationToken) =>
@@ -38,7 +34,7 @@ public sealed class MxcReadinessTests : IDisposable
         () => MxcRuntimeLocator.Locate(runtimeDirectory);
 
     [Fact]
-    public async Task ProbeReportsAMissingRuntimeWithoutFailing()
+    public async Task AnUnavailableBackendProbePreservesItsFailureReason()
     {
         MxcReadinessReport report = await MxcReadiness.ProbeAsync(
             RuntimeAt(_testDirectory),
@@ -47,7 +43,8 @@ public sealed class MxcReadinessTests : IDisposable
             CancellationToken.None);
 
         Assert.False(report.RuntimeAvailable);
-        Assert.NotNull(report.RuntimeUnavailableReason);
+        Assert.Equal("probe unavailable", report.RuntimeUnavailableReason);
+        Assert.Equal("probe unavailable", report.BackendProbeFailureReason);
         Assert.Equal(_testDirectory, report.RuntimeDirectory);
 
         Assert.Equal(MxcHostSupport.Supported, report.HostSupport);
