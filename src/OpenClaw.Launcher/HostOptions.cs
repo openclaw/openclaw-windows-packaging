@@ -30,14 +30,8 @@ internal sealed record HostOptions(
             [.. arguments]);
     }
 
-    /// <summary>
-    /// Resolves the packaged application directory, failing with the packaged
-    /// entry point's path when it is absent.
-    /// </summary>
     /// <remarks>
-    /// <see cref="Parse(IReadOnlyList{string}, string)"/> already checked for
-    /// <c>openclaw.mjs</c>. Re-checking here makes a never-resolved directory
-    /// and one removed since startup fail through the same message.
+    /// <see cref="Parse(IReadOnlyList{string}, string)"/>
     /// </remarks>
     public string RequirePackagedApplicationDirectory()
     {

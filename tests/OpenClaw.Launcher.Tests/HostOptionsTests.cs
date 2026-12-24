@@ -2,6 +2,7 @@ namespace OpenClaw.Launcher.Tests;
 
 public sealed class HostOptionsTests : IDisposable
 {
+    private const string MissingEntryPointMessage = "The packaged OpenClaw entry point was not found.";
     private readonly string _testDirectory = TestDirectory.Create();
 
     [Fact]
@@ -32,19 +33,21 @@ public sealed class HostOptionsTests : IDisposable
         HostOptions options = HostOptions.Parse([], _testDirectory);
 
         Assert.Null(options.PackagedApplicationDirectory);
-        Assert.Throws<FileNotFoundException>(() => options.RequirePackagedApplicationDirectory());
+        FileNotFoundException error = Assert.Throws<FileNotFoundException>(
+            () => options.RequirePackagedApplicationDirectory());
+        Assert.Equal(Path.Combine(AppContext.BaseDirectory, "app", "openclaw.mjs"), error.FileName);
+        Assert.Equal(MissingEntryPointMessage, error.Message);
         Assert.Null(options.PackagedNodeArchivePath);
         Assert.Empty(options.OpenClawArguments);
     }
 
     [Fact]
-    public void ParseResolvesPackagedApplicationWhenEntryPointExists()
+    public void RequirePackagedApplicationDirectoryRechecksTheEntryPointAfterParsing()
     {
         string applicationDirectory = Path.Combine(_testDirectory, "app");
+        string entryPoint = Path.Combine(applicationDirectory, "openclaw.mjs");
         Directory.CreateDirectory(applicationDirectory);
-        File.WriteAllText(
-            Path.Combine(applicationDirectory, "openclaw.mjs"),
-            "console.log('fixture');");
+        File.WriteAllText(entryPoint, "console.log('fixture');");
 
         HostOptions options = HostOptions.Parse(
             ["gateway", "run"],
@@ -55,6 +58,13 @@ public sealed class HostOptionsTests : IDisposable
             options.PackagedApplicationDirectory);
         Assert.Null(options.PackagedNodeArchivePath);
         Assert.Equal(["gateway", "run"], options.OpenClawArguments);
+        Assert.Equal(applicationDirectory, options.RequirePackagedApplicationDirectory());
+
+        File.Delete(entryPoint);
+        FileNotFoundException error = Assert.Throws<FileNotFoundException>(
+            () => options.RequirePackagedApplicationDirectory());
+        Assert.Equal(entryPoint, error.FileName);
+        Assert.Equal(MissingEntryPointMessage, error.Message);
     }
 
     [Theory]
