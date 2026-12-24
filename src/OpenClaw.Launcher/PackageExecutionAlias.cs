@@ -8,17 +8,6 @@ namespace OpenClaw.GatewayRecovery;
 namespace OpenClaw.Launcher;
 #endif
 
-/// <summary>
-/// Resolves the package-qualified execution alias that one of this package's
-/// applications declares in the installed manifest.
-/// </summary>
-/// <remarks>
-/// Windows recreates <c>%LOCALAPPDATA%\Microsoft\WindowsApps\&lt;family&gt;\&lt;alias&gt;</c>
-/// on every package update, while the install directory is versioned, so the
-/// alias is the stable path a logon task or shortcut can start. The alias name
-/// is read rather than assumed because a side-by-side development identity
-/// renames its aliases, and must never start the base installation's.
-/// </remarks>
 internal static class PackageExecutionAlias
 {
     public const string ManifestFileName = "AppxManifest.xml";
