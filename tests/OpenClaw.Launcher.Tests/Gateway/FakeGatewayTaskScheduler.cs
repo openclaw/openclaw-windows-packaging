@@ -2,10 +2,6 @@ using OpenClaw.Launcher.Gateway;
 
 namespace OpenClaw.Launcher.Tests.Gateway;
 
-/// <summary>
-/// A Task Scheduler that records what it was asked to do. Tests must never
-/// register, run, or delete a real scheduled task on the developer's machine.
-/// </summary>
 internal sealed class FakeGatewayTaskScheduler : IGatewayTaskScheduler
 {
     public List<string> Calls { get; } = [];
