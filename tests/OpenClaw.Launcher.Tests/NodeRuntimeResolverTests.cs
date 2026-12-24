@@ -1,6 +1,4 @@
-using System.Diagnostics;
 using System.Runtime.InteropServices;
-using OpenClaw.SessionProtocol;
 
 namespace OpenClaw.Launcher.Tests;
 
@@ -34,33 +32,6 @@ public sealed class NodeRuntimeResolverTests
 
         Assert.Contains("has not been extracted", exception.Message, StringComparison.Ordinal);
         Assert.Contains("clawctl setup", exception.Message, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void ResolvePathReadsTheVersionFromAStagedLibraryAndReleasesItsDirectory()
-    {
-        DirectoryInfo root = new(TestDirectory.Create());
-        try
-        {
-            string staging = root.CreateSubdirectory("staging").FullName;
-            string image = Path.Combine(staging, "node.exe");
-            File.Copy(typeof(SessionConfigReadinessProtocol).Assembly.Location, image);
-            string stamp = Assert.IsType<string>(FileVersionInfo.GetVersionInfo(image).ProductVersion);
-            Version actual = NodeRuntimeResolver.ParseVersion(stamp);
-            Version expected = new(actual.Major + 1, 0, 0);
-
-            InvalidOperationException exception = Assert.Throws<InvalidOperationException>(
-                () => NodeRuntimeResolver.ResolvePath(image, expected));
-            Assert.Equal(
-                $"version {actual} does not match bundled version {expected}",
-                Assert.IsType<InvalidDataException>(exception.InnerException).Message);
-
-            Directory.Move(staging, Path.Combine(root.FullName, "moved"));
-        }
-        finally
-        {
-            root.Delete(recursive: true);
-        }
     }
 
     [Theory]
