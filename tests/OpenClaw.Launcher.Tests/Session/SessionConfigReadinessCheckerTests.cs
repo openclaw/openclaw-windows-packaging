@@ -153,4 +153,31 @@ public sealed class SessionConfigReadinessCheckerTests : IDisposable
         Assert.NotNull(resultText);
         Assert.Contains("\"error\":", resultText, StringComparison.Ordinal);
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RunReturnsTheFailureExitCodeWhenTheErrorResultCannotBeWritten(bool accessDenied)
+    {
+        string requestPath = Path.Combine(_profile, "request.json");
+        var attemptedPaths = new List<string>();
+
+        int exitCode = SessionConfigReadinessChecker.Run(
+            requestPath,
+            _ => "{ invalid",
+            (path, _) =>
+            {
+                attemptedPaths.Add(path);
+                if (accessDenied)
+                {
+                    throw new UnauthorizedAccessException();
+                }
+
+                throw new IOException();
+            },
+            _profile);
+
+        Assert.Equal(SessionLaunchProtocol.HelperFailureExitCode, exitCode);
+        Assert.Equal(SessionLaunchProtocol.ResultPathFor(requestPath), Assert.Single(attemptedPaths));
+    }
 }
