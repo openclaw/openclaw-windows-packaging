@@ -147,8 +147,9 @@ public sealed class DiagnosticFailureTests
         string description = DiagnosticFailure.DescribeWithStackTrace(exception);
         string[] lines = description.Split(Environment.NewLine);
 
+        Assert.Equal(DiagnosticFailure.Describe(exception), lines[0]);
         Assert.StartsWith(
-            "SessionException: outer ---> IOException: inner",
+            "SessionException: outer detail ---> IOException: inner message",
             lines[0],
             StringComparison.Ordinal);
         int innerFrame = Array.FindIndex(
@@ -216,10 +217,10 @@ public sealed class DiagnosticFailureTests
         }
         catch (IOException exception)
         {
-            throw new SessionException("outer", exception);
+            throw new SessionException("outer\r\ndetail", exception);
         }
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static void ThrowInner() => throw new IOException("inner");
+    private static void ThrowInner() => throw new IOException("inner\nmessage");
 }

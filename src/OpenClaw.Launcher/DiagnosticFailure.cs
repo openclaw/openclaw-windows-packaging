@@ -8,14 +8,8 @@ using OpenClaw.Launcher.Session;
 
 namespace OpenClaw.Launcher;
 
-/// <summary>
-/// Describes a failure for the host diagnostic log.
-/// </summary>
 /// <remarks>
-/// Users are shown <see cref="Exception.Message"/>. The log is what reaches a
-/// bug report, so it also keeps what a message drops: the exception type, the
-/// classification a backend reported, the Windows error code behind an I/O or
-/// native failure, and every inner cause.
+/// Users are shown <see cref="Exception.Message"/>.
 /// </remarks>
 internal static class DiagnosticFailure
 {
@@ -30,10 +24,6 @@ internal static class DiagnosticFailure
         return builder.ToString();
     }
 
-    /// <summary>
-    /// Describes a failure no handler anticipated, followed by the stack trace
-    /// of every exception among its causes so each throw site survives.
-    /// </summary>
     public static string DescribeWithStackTrace(Exception exception)
     {
         var builder = new StringBuilder(Describe(exception));
@@ -154,16 +144,6 @@ internal static class DiagnosticFailure
             _ => null
         };
 
-    /// <summary>
-    /// Keeps text on its log entry's line.
-    /// </summary>
-    /// <remarks>
-    /// Messages and details can carry text the guest wrote. Collapsing line
-    /// breaks and other control characters to single spaces stops that text
-    /// from forging an entry of its own or carrying terminal escape sequences
-    /// into the log. Only an unhandled failure's stack trace continues onto
-    /// the lines after its entry.
-    /// </remarks>
     internal static string SingleLine(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
