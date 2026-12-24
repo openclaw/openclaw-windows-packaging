@@ -88,11 +88,6 @@ internal sealed record HostEnvironment(
         }
     }
 
-    /// <summary>
-    /// Names how the package was installed: a loose layout registered in
-    /// Developer Mode, a Store-signed install, or a sideloaded MSIX and the
-    /// kind of signature Windows accepted it with.
-    /// </summary>
     internal static string DescribePackage(PackageProvenance? provenance)
     {
         if (provenance is null)
