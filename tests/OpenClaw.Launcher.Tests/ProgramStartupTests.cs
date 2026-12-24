@@ -387,6 +387,7 @@ public sealed class ProgramStartupTests : IDisposable
             backend);
         using var output = new StringWriter();
         using var error = new StringWriter();
+        var lifecycle = new SetupTestLifecycle(runtime, SessionSupportPolicy.NonInteractiveLogon());
         HostStartup startup = new()
         {
             Entrypoint = HostEntrypoint.Control,
@@ -395,9 +396,7 @@ public sealed class ProgramStartupTests : IDisposable
             BaseDirectory = baseDirectory,
             Output = output,
             Error = error,
-            InstallationLifecycle = new SupportedHostLifecycle(
-                runtime,
-                SessionSupportPolicy.NonInteractiveLogon())
+            InstallationLifecycle = lifecycle
         };
 
         int exitCode = await Program.RunAsync(["setup", "--no-color"], startup);
@@ -408,6 +407,7 @@ public sealed class ProgramStartupTests : IDisposable
         Assert.Contains("desktop session", text, StringComparison.Ordinal);
         Assert.DoesNotContain("shouldn't happen", text, StringComparison.Ordinal);
         Assert.DoesNotContain("collect-logs", text, StringComparison.Ordinal);
+        Assert.False(lifecycle.RuntimeRequested);
         Assert.Empty(backend.Calls);
     }
 
@@ -450,7 +450,7 @@ public sealed class ProgramStartupTests : IDisposable
             BaseDirectory = baseDirectory,
             Output = output,
             Error = error,
-            InstallationLifecycle = new SupportedHostLifecycle(runtime),
+            InstallationLifecycle = new SetupTestLifecycle(runtime),
             ReadEnvironment = _ => new HostEnvironment(
                 "10.0.26340.9212 (X64 OS, X64 process)",
                 "OpenClaw.Gateway_2026.9.4.1003_x64__fixture",
@@ -501,14 +501,16 @@ public sealed class ProgramStartupTests : IDisposable
         public override void WriteLine(string? value) => throw exception;
     }
 
-    /// <summary>
-    /// Reports the host as supported and supplies the runtime under test.
-    /// Setup must fail before anything else here is reached.
-    /// </summary>
-    private sealed class SupportedHostLifecycle(SessionRuntime runtime, Exception? supportFailure = null)
+    private sealed class SetupTestLifecycle(SessionRuntime runtime, Exception? supportFailure = null)
         : IInstallationLifecycle
     {
-        public SessionRuntime CreateRuntime(Action<string> log) => runtime;
+        public bool RuntimeRequested { get; private set; }
+
+        public SessionRuntime CreateRuntime(Action<string> log)
+        {
+            RuntimeRequested = true;
+            return runtime;
+        }
 
         public Task EnsureSessionSupportedAsync(
             Action<string> log,
