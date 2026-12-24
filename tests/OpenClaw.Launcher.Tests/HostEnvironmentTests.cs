@@ -156,6 +156,24 @@ public sealed class HostEnvironmentTests : IDisposable
         Assert.Equal("unpackaged", HostEnvironment.DescribePackage(null));
     }
 
+    [Fact]
+    public void FailedPackageIdentityReadsAreReportedInDiagnostics()
+    {
+        Exception[] failures =
+        [
+            new InvalidOperationException("package identity unavailable"),
+            new EntryPointNotFoundException("package API unavailable"),
+            new DllNotFoundException("package library unavailable")
+        ];
+
+        foreach (Exception failure in failures)
+        {
+            Assert.Equal(
+                $"identity unreadable ({failure.Message})",
+                HostEnvironment.DescribeInstalledPackage(() => throw failure));
+        }
+    }
+
     [Theory]
     [InlineData(0x00010000u, 0u, false)]
     [InlineData(0u, 0x00010000u, true)]

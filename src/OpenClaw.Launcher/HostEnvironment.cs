@@ -32,7 +32,7 @@ internal sealed record HostEnvironment(
                 WindowsHostBuild.TryRead(),
                 RuntimeInformation.OSArchitecture,
                 RuntimeInformation.ProcessArchitecture),
-            DescribeInstalledPackage(),
+            DescribeInstalledPackage(PackageIdentity.TryReadProvenance),
             DescribeMxc(baseDirectory),
             DescribeNodeJs(nodeArchivePath, RuntimeInformation.ProcessArchitecture),
             RuntimeInformation.FrameworkDescription);
@@ -123,18 +123,17 @@ internal sealed record HostEnvironment(
         return $"{provenance.FullName} ({kind}{origin}{developmentMode}){location}";
     }
 
-    private static string DescribeInstalledPackage()
+    internal static string DescribeInstalledPackage(Func<PackageProvenance?> readProvenance)
     {
         try
         {
-            return DescribePackage(PackageIdentity.TryReadProvenance());
+            return DescribePackage(readProvenance());
         }
         catch (Exception exception) when (
             exception is InvalidOperationException or
             EntryPointNotFoundException or
             DllNotFoundException)
         {
-            // A diagnostic read must never fail the command it describes.
             return $"identity unreadable ({exception.Message})";
         }
     }
