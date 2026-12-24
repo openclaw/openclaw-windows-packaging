@@ -14,8 +14,6 @@ public sealed class SessionRuntimeProtocolTests
         ApplicationDirectory = @"C:\Package\app"
     };
 
-    // The host names the archive; a relative or traversing value would let a
-    // malformed request point the guest outside the package.
     [Theory]
     [InlineData("")]
     [InlineData(@"runtime\node.zip")]
@@ -36,8 +34,6 @@ public sealed class SessionRuntimeProtocolTests
                 SessionRuntimeProtocol.SerializeRequest(Valid() with { RequestId = null })));
     }
 
-    // The helper and the launcher ship together, so a mismatch means a stale
-    // file or a mixed installation.
     [Fact]
     public void AMismatchedSchemaVersionIsRejected()
     {
@@ -49,8 +45,6 @@ public sealed class SessionRuntimeProtocolTests
                 })));
     }
 
-    // A failed install has to arrive as a readable result, because the host
-    // reports it rather than guessing from an exit code.
     [Fact]
     public void AFailureResultRoundTrips()
     {
