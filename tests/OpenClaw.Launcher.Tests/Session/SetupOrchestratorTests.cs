@@ -5,10 +5,6 @@ using OpenClaw.SessionProtocol;
 
 namespace OpenClaw.Launcher.Tests.Session;
 
-/// <summary>
-/// Behavior of the shared setup owner's implicit route, which an
-/// <c>openclaw</c> launch uses on a clean machine.
-/// </summary>
 public sealed class SetupOrchestratorTests : IDisposable
 {
     private readonly string _root = TestDirectory.Create();
@@ -392,11 +388,6 @@ public sealed class SetupOrchestratorTests : IDisposable
         }
     }
 
-    /// <summary>
-    /// Only the members the implicit route is allowed to use are implemented.
-    /// The rest throw, so a change that made ensure tear down, clean, or
-    /// re-probe support would fail loudly rather than silently touch state.
-    /// </summary>
     private sealed class StubLifecycle : IInstallationLifecycle
     {
         public int RecoveryInstalls { get; private set; }
