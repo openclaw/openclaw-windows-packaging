@@ -47,20 +47,20 @@ public sealed class GatewayRecoveryStartTests : IDisposable
         return path;
     }
 
-    [Fact]
-    public void TheGatewayStartsThroughThisPackagesControlAliasAndKeepsItsExitCode()
+    [Theory]
+    [InlineData(23)]
+    [InlineData(279)]
+    public void TheGatewayStartsThroughThisPackagesControlAliasAndKeepsItsExitCode(int recoveryExitCode)
     {
-        // The task's last-run result is the recovery result, not whether the
-        // helper itself started.
         string control = CreateAlias("clawctl.exe");
-        var runner = new RecordingRunner(exitCode: 23);
+        var runner = new RecordingRunner(recoveryExitCode);
 
         int exitCode = GatewayRecoveryStart.Run(Environment(), runner, _log.Add);
 
-        Assert.Equal(23, exitCode);
+        Assert.Equal(recoveryExitCode, exitCode);
         Assert.Equal((control, "gateway-service start --recovery", WorkingDirectory), Assert.Single(runner.Runs));
         Assert.Contains(_log, line => line.Contains(control, StringComparison.Ordinal));
-        Assert.Contains(_log, line => line.EndsWith("exited with code 23.", StringComparison.Ordinal));
+        Assert.Contains(_log, line => line.EndsWith($"exited with code {recoveryExitCode}.", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -144,8 +144,6 @@ public sealed class GatewayRecoveryStartTests : IDisposable
             return;
         }
 
-        // The child is a fixture script; no package, alias, session, or
-        // scheduled task is read or modified.
         string directory = Path.Combine(_root, "working %PATH% 日本語");
         Directory.CreateDirectory(directory);
         string script = Path.Combine(_root, "fixture.ps1");
