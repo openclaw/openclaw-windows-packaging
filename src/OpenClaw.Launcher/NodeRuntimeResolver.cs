@@ -99,8 +99,6 @@ internal static partial class NodeRuntimeResolver
 
     private static string ReadVersion(string executablePath)
     {
-        // Executing a staged image can keep it locked after process exit,
-        // preventing Windows from publishing the extracted directory.
         string? version = FileVersionInfo.GetVersionInfo(executablePath).ProductVersion;
         if (string.IsNullOrWhiteSpace(version))
         {
