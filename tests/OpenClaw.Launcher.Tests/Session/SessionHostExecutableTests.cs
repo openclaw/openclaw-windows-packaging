@@ -4,17 +4,6 @@ using OpenClaw.SessionProtocol;
 
 namespace OpenClaw.Launcher.Tests.Session;
 
-/// <summary>
-/// Exercises the real <c>openclaw-session-host.exe</c> against real request and
-/// result files, rather than only its internals.
-/// </summary>
-/// <remarks>
-/// The helper launches itself, so the test needs no external interpreter and
-/// stays deterministic. The outer invocation proves a real shell-free start
-/// with an explicit working directory; the inner one deliberately fails so the
-/// two control results distinguish "the application exited 64" from "the
-/// helper never started it".
-/// </remarks>
 public sealed class SessionHostExecutableTests : IDisposable
 {
     private readonly string _testDirectory = TestDirectory.Create();
@@ -33,10 +22,6 @@ public sealed class SessionHostExecutableTests : IDisposable
         }
     }
 
-    /// <summary>
-    /// A directory whose name contains a space and literal percent signs, so a
-    /// path that was expanded or split would not resolve.
-    /// </summary>
     private string CreateHostileDirectory()
     {
         string path = Path.Combine(_testDirectory, "work dir %USERPROFILE%");
@@ -46,9 +31,6 @@ public sealed class SessionHostExecutableTests : IDisposable
 
     private string StateDirectory => Path.Combine(_testDirectory, "state-transfer");
 
-    // Windows resolves the profile's local application data from the registry,
-    // so the helper's state gate is redirected through its own override instead
-    // of writing lock files into the developer's real profile.
     private void IsolateState(ProcessStartInfo startInfo) =>
         startInfo.Environment["OPENCLAW_SESSION_STATE_DIRECTORY"] = StateDirectory;
 
@@ -229,8 +211,6 @@ public sealed class SessionHostExecutableTests : IDisposable
 
         Assert.Equal(SessionLaunchProtocol.HelperFailureExitCode, exitCode);
 
-        // The launch went through the state gate, and only through the
-        // fixture's redirected directory.
         Assert.True(File.Exists(Path.Combine(StateDirectory, "access.lock")));
 
         SessionLaunchResult outer = ReadResult(outerRequestPath);
@@ -247,8 +227,6 @@ public sealed class SessionHostExecutableTests : IDisposable
     [Fact]
     public void AMissingWorkingDirectoryFailsInsteadOfRunningSomewhereElse()
     {
-        // Execution does not inherit the caller's directory, so silently
-        // continuing would run the command in the system directory.
         string requestPath = Path.Combine(_testDirectory, "request.json");
         File.WriteAllText(
             requestPath,
