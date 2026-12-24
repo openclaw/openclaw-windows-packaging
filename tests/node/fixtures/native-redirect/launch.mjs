@@ -10,8 +10,6 @@ const entry = new URL("./esm.mjs", import.meta.url);
 let launched;
 switch (process.argv[2]) {
   case "child": {
-    // The child inherits this environment, including the NODE_OPTIONS the
-    // preload extended, but not this process's --import argument.
     const child = spawnSync(process.execPath, [fileURLToPath(entry)], { encoding: "utf8" });
     launched = child.status === 0 && child.stderr === ""
       ? JSON.parse(child.stdout)

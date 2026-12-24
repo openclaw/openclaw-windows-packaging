@@ -2,9 +2,6 @@ namespace OpenClaw.Launcher.Tests;
 
 public sealed class OpenClawRuntimeEnvironmentTests
 {
-    /// <summary>
-    /// The redirect roots remain separate from the agent's own Node.js options.
-    /// </summary>
     [Fact]
     public void NativeRedirectNamesBothRootsAndLeavesNodeOptionsToTheAgent()
     {
@@ -30,21 +27,13 @@ public sealed class OpenClawRuntimeEnvironmentTests
                 @"C:\Package\node\native-redirect.mjs"));
     }
 
-    /// <summary>
-    /// The package installs under "Program Files", so the option value must
-    /// not contain a raw space that NODE_OPTIONS would split on.
-    /// </summary>
     [Fact]
     public void NativeRedirectEncodesSpacesInThePreloadPath()
     {
-        IReadOnlyList<string> arguments =
+        Assert.Equal(
+            ["--import", "file:///C:/Program%20Files/WindowsApps/OpenClaw/node/native-redirect.mjs"],
             OpenClawRuntimeEnvironment.BuildNativeRedirectNodeArguments(
-            @"C:\Program Files\WindowsApps\OpenClaw\node\native-redirect.mjs");
-        string preloadUrl = arguments[1];
-
-        Assert.Equal("--import", arguments[0]);
-        Assert.DoesNotContain("Program Files", preloadUrl, StringComparison.Ordinal);
-        Assert.Contains("Program%20Files", preloadUrl, StringComparison.Ordinal);
+                @"C:\Program Files\WindowsApps\OpenClaw\node\native-redirect.mjs"));
     }
 
     [Fact]
