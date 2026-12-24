@@ -56,8 +56,6 @@ before(() => {
   // path would never match the roots. Use the canonical form everywhere.
   root = realpathSync.native(mkdtempSync(join(tmpdir(), "openclaw-native-redirect-")));
 
-  // Like the package, the preload sits under a path with a space, so the
-  // NODE_OPTIONS entry that carries it to child processes is percent-encoded.
   const packageRoot = join(root, "Program Files", "OpenClaw");
   cpSync(packagedScripts, join(packageRoot, "node"), {
     recursive: true,
@@ -276,8 +274,6 @@ test("child processes inherit the redirect through NODE_OPTIONS", () => {
   const { nodeOptions, launched } = probe("launch.mjs", { args: ["child"] });
 
   assert.equal(nodeOptions, preloadOption);
-  // The child starts without --import, so the redirect reached it only through
-  // NODE_OPTIONS, and its own preload did not add a second entry.
   assertReport(launched, {
     execArgv: [],
     nodeOptions: preloadOption,

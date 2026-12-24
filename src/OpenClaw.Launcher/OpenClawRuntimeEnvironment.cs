@@ -34,10 +34,6 @@ internal static class OpenClawRuntimeEnvironment
 
     public const string NodeOptionsVariable = "NODE_OPTIONS";
 
-    /// <summary>
-    /// Directory holding the packaged Node.js redirect preload, relative to
-    /// the application base.
-    /// </summary>
     public const string NodeScriptDirectoryName = "node";
 
     public const string NativeRedirectFileName = "native-redirect.mjs";
@@ -160,10 +156,6 @@ internal static class OpenClawRuntimeEnvironment
     /// OpenClaw reconstructs its current Node.js invocation when an agent calls
     /// <c>openclaw</c>. Runtime arguments survive that reconstruction, whereas
     /// relying only on ambient <c>NODE_OPTIONS</c> does not.
-    /// </para>
-    /// <para>
-    /// The preload is named as a percent-encoded file URL, which keeps the
-    /// space in "Program Files" out of the option string.
     /// </para>
     /// </remarks>
     public static IReadOnlyList<string> BuildNativeRedirectNodeArguments(string preloadPath)
