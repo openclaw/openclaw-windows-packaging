@@ -4,11 +4,6 @@ using OpenClaw.Launcher.Tests.Session;
 
 namespace OpenClaw.Launcher.Tests.Gateway;
 
-/// <summary>
-/// A gateway controller wired to fixture-owned storage, a dictated guest, and a
-/// clock the test controls, so gateway lifecycle operations can be exercised
-/// without a real session, a real process, or real elapsed time.
-/// </summary>
 internal sealed class GatewayStartHarness : IDisposable
 {
     private const string ApplicationId = "PFN:OpenClaw.Gateway_test";
@@ -58,19 +53,18 @@ internal sealed class GatewayStartHarness : IDisposable
         IProgress<GatewayStartProgress>? progress = null) =>
         CreateController().RestartAsync("helper.exe", CancellationToken.None, progress);
 
-    /// <summary>
-    /// Records a gateway whose identity matches what the fake guest reports, so
-    /// the controller treats it as one it already owns.
-    /// </summary>
-    public void RecordRunningGateway(bool autostartDisabled = false) =>
+    public void RecordRunningGateway(bool autostartDisabled = false)
+    {
+        GatewayStartOutcome started = Client.StartOutcome;
         Store.Write(new GatewayRecord
         {
             SandboxId = SandboxId,
-            ProcessId = 1234,
-            ProcessStartTimeUtc = new DateTimeOffset(2026, 3, 1, 0, 0, 0, TimeSpan.Zero),
-            StatusPath = "status.json",
+            ProcessId = started.ProcessId,
+            ProcessStartTimeUtc = started.ProcessStartTimeUtc,
+            StatusPath = started.StatusPath,
             AutostartDisabled = autostartDisabled
         });
+    }
 
     public void RecordPendingGateway() =>
         Store.Write(new GatewayRecord
