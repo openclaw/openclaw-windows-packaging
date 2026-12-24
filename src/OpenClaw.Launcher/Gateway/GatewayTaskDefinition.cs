@@ -55,9 +55,6 @@ internal static class GatewayTaskDefinition
         string? logonTriggerUserSid = null) =>
         new(
             UserId: userSid,
-            // InteractiveToken runs with the user's interactive session and
-            // desktop but without storing a password, which is what a per-user
-            // logon task needs.
             LogonType: "InteractiveToken",
             RunLevel: "LeastPrivilege",
             Enabled: true,
@@ -66,16 +63,9 @@ internal static class GatewayTaskDefinition
             LogonTriggerUserId: logonTriggerUserSid ?? userSid,
             HasSingleExecAction: true,
             MultipleInstancesPolicy: IgnoreNewInstances,
-            // A gateway that refuses to start on battery, or dies when the
-            // charger is unplugged, is a laptop user losing their agent for a
-            // reason they will never connect to power.
             DisallowStartIfOnBatteries: false,
             StopIfGoingOnBatteries: false,
             ExecutionTimeLimit: NoExecutionTimeLimit,
-            // The windowless helper takes no arguments, so the action is only
-            // its stable alias path. It is quoted because a user profile path
-            // can contain spaces, and an unquoted one would be searched as
-            // successive shorter paths.
             Command: $"\"{helperPath}\"",
             Arguments: string.Empty);
 
