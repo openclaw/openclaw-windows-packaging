@@ -172,8 +172,6 @@ public sealed class StateArchiveApplicationNodeTests : IDisposable
         Assert.True(sqliteSnapshot.Length < 260,
             $"The bundled Windows SQLite helper requires a path below MAX_PATH: {sqliteSnapshot.Length} characters.");
 
-        // Locate the file by enumeration so the reported path is only compared,
-        // never reused as a file-system argument.
         string scratchFile = Assert.Single(
             Directory.EnumerateFiles(operation.WorkspacePath, "scratch.txt", SearchOption.AllDirectories));
         Assert.Equal(scratch, Path.GetDirectoryName(scratchFile));
@@ -326,7 +324,6 @@ public sealed class StateArchiveApplicationNodeTests : IDisposable
                 "main|agents/main/agent/openclaw-agent.sqlite"
             ],
             ReadRegistry(registry));
-        // The registered locator now resolves to a real, readable custom-agent database.
         Assert.Equal("custom-agent-row", ReadSingle(customDatabase, "SELECT note FROM sessions"));
 
         application.RebaseConfiguration(Staged, Staged, Target);
