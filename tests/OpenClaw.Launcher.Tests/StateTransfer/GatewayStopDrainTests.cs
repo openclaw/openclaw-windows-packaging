@@ -39,8 +39,6 @@ public sealed class GatewayStopDrainTests : IDisposable
     [Fact]
     public async Task TheStopHelperLetsTheGatewayShutDownBeforeItsTreeIsTerminated()
     {
-        // A gateway terminated outright never releases its agent database lease, so the next
-        // start pays crash recovery. The marker stands in for that release.
         string marker = Path.Combine(_root, "released.txt");
         using SupervisedGateway gateway = await StartAsync($$"""
             process.on("SIGINT", () => {
