@@ -93,9 +93,6 @@ internal sealed class GatewayPersistenceManager
         _options.StateDirectory,
         _options.LegacyLauncherPath);
 
-    // Every file an earlier generation could have written: the Windows Script
-    // Host launcher, the activation script both generations called, the CMD
-    // launcher, and the Startup-folder WSF and CMD files.
     private string[] LegacyFiles =>
     [
         LegacyLauncherPath,
@@ -127,9 +124,6 @@ internal sealed class GatewayPersistenceManager
             ? DescribeFallback()
             : DescribeTask(probe.Snapshot!);
 
-        // Install removes earlier generations' files only once the lane that
-        // replaces them is in place, and reports a removal it could not finish,
-        // so status reports the same leftovers and the same repair.
         return lane.State is GatewayPersistenceState.Ready or GatewayPersistenceState.NotInstalled &&
             DescribeLegacyFiles(lane.Lane) is { } legacy
                 ? legacy
@@ -373,8 +367,6 @@ internal sealed class GatewayPersistenceManager
         };
     }
 
-    // Earlier generations remain recoverable until an explicit install
-    // switches the task or fallback. Remove only marked files after that succeeds.
     private GatewayPersistenceInstallResult CompleteMigration(GatewayPersistenceInstallResult result)
     {
         if (result.State != GatewayPersistenceState.Ready)
@@ -635,17 +627,12 @@ internal sealed class GatewayPersistenceManager
         }
     }
 
-    // The one ownership test for earlier generations' files: only a file
-    // carrying a generator marker is ours. Status and removal share it so they
-    // cannot disagree about a legacy file.
     private static bool IsGenerated(string path) =>
         File.Exists(path) &&
         GatewayLauncherScript.LooksGenerated(File.ReadAllText(path));
 
     private GatewayGeneratedFileRemoval RemoveGeneratedFile(string path)
     {
-        // Only a file this installation generated is deleted. A same-named file
-        // someone else placed there is left alone.
         try
         {
             if (!IsGenerated(path))
