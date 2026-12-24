@@ -104,6 +104,7 @@ public sealed class SessionSupportPolicyTests
                     probeFailureReason: "the executor crashed")));
 
         Assert.Contains("the executor crashed", exception.Message, StringComparison.Ordinal);
+        AssertRecommendsNewerWindows(exception);
     }
 
     [Fact]
@@ -128,10 +129,12 @@ public sealed class SessionSupportPolicyTests
             () => SessionSupportPolicy.EnsureSupported(null, Ready()));
 
         Assert.Contains("installed package", exception.Message, StringComparison.Ordinal);
+        AssertRecommendsNewerWindows(exception);
     }
 
     private static void AssertRecommendsNewerWindows(SessionException exception)
     {
+        Assert.EndsWith($" {SessionSupportPolicy.Remediation}", exception.Message, StringComparison.Ordinal);
         Assert.Contains(
             "newer version of Windows",
             exception.Message,
