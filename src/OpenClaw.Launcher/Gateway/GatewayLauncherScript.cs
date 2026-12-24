@@ -38,8 +38,6 @@ internal static class GatewayLauncherScript
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(packageFamilyName);
 
-        // Resolve the alias from this package's Control application. In particular,
-        // a patched identity's alias must never fall back to the base installation.
         return string.Join(
             "\r\n",
             PowerShellMarker,

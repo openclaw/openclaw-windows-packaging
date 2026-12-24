@@ -769,8 +769,6 @@ public sealed class GatewayPersistenceManagerTests : IDisposable
         string packageFamilyName,
         string packageName)
     {
-        // A side-by-side identity's retained recovery must find its own package;
-        // looking up the base name would report it as not registered.
         string activation =
             GatewayLauncherScript.CreateActivationScript(packageFamilyName);
 
@@ -781,11 +779,12 @@ public sealed class GatewayPersistenceManagerTests : IDisposable
     }
 
     [Theory]
-    [InlineData("other.exe", "clawctl.exe", "does not target openclaw.exe")]
-    [InlineData("openclaw.exe", "openclaw.exe", "unexpected control alias")]
-    [InlineData("openclaw.exe", "../clawctl.exe", "unexpected control alias")]
+    [InlineData("other.exe", "clawctl.exe", "does not target openclaw.exe", false)]
+    [InlineData("openclaw.exe", "openclaw.exe", "unexpected control alias", false)]
+    [InlineData("openclaw.exe", "../clawctl.exe", "unexpected control alias", false)]
+    [InlineData("openclaw.exe", "clawctl-side.exe", "Package-qualified control alias", true)]
     public void TheUpgradedActivationScriptRejectsInvalidPackageTargetsBeforeLaunching(
-        string executable, string alias, string expectedError)
+        string executable, string alias, string expectedError, bool probesAlias)
     {
         if (!OperatingSystem.IsWindows())
         {
@@ -793,16 +792,27 @@ public sealed class GatewayPersistenceManagerTests : IDisposable
         }
 
         File.WriteAllText(Path.Combine(_root, "AppxManifest.xml"), $"""
-            <Package><Applications><Application Id="Control" Executable="{executable}">
+            <Package><Applications><Application Id="Background" />
+            <Application Id="Control" Executable="{executable}">
             <Extensions><Extension Category="windows.appExecutionAlias"><AppExecutionAlias>
             <ExecutionAlias Alias="{alias}" /></AppExecutionAlias></Extension></Extensions>
             </Application></Applications></Package>
             """);
         string scriptPath = Path.Combine(_root, "invalid-target.ps1");
         string fixtureRoot = _root.Replace("'", "''", StringComparison.Ordinal);
+        string probePath = Path.Combine(_root, "alias-probe.txt");
         File.WriteAllText(scriptPath,
-            $"function Get-AppxPackage {{ [pscustomobject]@{{ PackageFamilyName = '{PackageFamilyName}'; Status = 'Ok'; InstallLocation = '{fixtureRoot}' }} }}\n" +
-            GatewayLauncherScript.CreateActivationScript(PackageFamilyName),
+            $$"""
+            function Get-AppxPackage {
+                [pscustomobject]@{ PackageFamilyName = 'OpenClaw.Gateway_other'; Status = 'Staged' }
+                [pscustomobject]@{ PackageFamilyName = '{{PackageFamilyName}}'; Status = 'Ok'; InstallLocation = '{{fixtureRoot}}' }
+            }
+            function Test-Path {
+                param($LiteralPath, $PathType)
+                [IO.File]::WriteAllText((Join-Path '{{fixtureRoot}}' 'alias-probe.txt'), $LiteralPath)
+                $false
+            }
+            """ + "\n" + GatewayLauncherScript.CreateActivationScript(PackageFamilyName),
             Encoding.Unicode);
         using Process process = Process.Start(new ProcessStartInfo
         {
@@ -817,6 +827,14 @@ public sealed class GatewayPersistenceManagerTests : IDisposable
         process.WaitForExit();
         Assert.Equal(1, process.ExitCode);
         Assert.Contains(expectedError, error, StringComparison.Ordinal);
+        Assert.Equal(probesAlias, File.Exists(probePath));
+        if (probesAlias)
+        {
+            string expected = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "Microsoft", "WindowsApps", PackageFamilyName, alias);
+            Assert.Equal(expected, File.ReadAllText(probePath));
+        }
     }
 
     [Theory]
