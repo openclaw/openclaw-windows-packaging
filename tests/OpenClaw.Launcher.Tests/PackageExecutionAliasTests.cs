@@ -19,8 +19,8 @@ public sealed class PackageExecutionAliasTests : IDisposable
 
     private string LocalAppData => Path.Combine(_root, "local");
 
-    private string AliasDirectory =>
-        Path.Combine(LocalAppData, "Microsoft", "WindowsApps", PackageFamilyName);
+    private string AliasDirectory(string packageFamilyName) =>
+        Path.Combine(LocalAppData, "Microsoft", "WindowsApps", packageFamilyName);
 
     [Theory]
     [InlineData("GatewayRecovery", "openclaw-gateway-recovery.exe", "openclaw-gateway-recovery.exe")]
@@ -39,18 +39,19 @@ public sealed class PackageExecutionAliasTests : IDisposable
             out string? path, out string? error);
 
         Assert.True(resolved, error);
-        Assert.Equal(Path.Combine(AliasDirectory, alias), path);
+        Assert.Equal(Path.Combine(AliasDirectory(PackageFamilyName), alias), path);
     }
 
     [Fact]
     public void ASideBySideIdentityResolvesItsOwnRenamedAlias()
     {
+        const string developmentFamilyName = "OpenClaw.Gateway.Dev_test";
         WriteManifest("Control", "openclaw.exe", "<ExecutionAlias Alias=\"clawctl-foo.exe\" />");
 
         Assert.True(PackageExecutionAlias.TryResolve(
-            _root, PackageFamilyName, "Control", "openclaw.exe", LocalAppData,
+            _root, developmentFamilyName, "Control", "openclaw.exe", LocalAppData,
             out string? path, out _));
-        Assert.Equal(Path.Combine(AliasDirectory, "clawctl-foo.exe"), path);
+        Assert.Equal(Path.Combine(AliasDirectory(developmentFamilyName), "clawctl-foo.exe"), path);
     }
 
     [Theory]
