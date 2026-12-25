@@ -149,8 +149,6 @@ internal sealed class GatewayPersistenceManager
             _identity.Name,
             cancellationToken).ConfigureAwait(false);
 
-        // An unreadable probe is not a missing task. Registering anyway is an
-        // unbounded retry: the write is as likely to be refused as the read was.
         if (probe.Presence == GatewayTaskPresence.Unreadable)
         {
             _log(
@@ -183,8 +181,6 @@ internal sealed class GatewayPersistenceManager
         if (registration.Succeeded)
         {
             _log($"Registered the logon task '{_identity.Name}'.");
-            // A successful schtasks write is not evidence that its normalized
-            // principal and trigger match. Keep any fallback until read-back proves it.
             GatewayPersistenceStatus verified = await VerifyRegistrationAsync(cancellationToken)
                 .ConfigureAwait(false);
             if (verified.State != GatewayPersistenceState.Ready)
@@ -214,8 +210,6 @@ internal sealed class GatewayPersistenceManager
         GatewayPersistenceInstallResult fallback = InstallFallback(registration.Detail);
         if (probe.Presence == GatewayTaskPresence.Present)
         {
-            // The unchanged task may still run an earlier launcher. A new
-            // fallback cannot retire files that the existing task still uses.
             return fallback with
             {
                 State = GatewayPersistenceState.ActionRequired,
