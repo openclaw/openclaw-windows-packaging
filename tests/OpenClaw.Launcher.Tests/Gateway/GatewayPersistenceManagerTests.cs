@@ -522,6 +522,21 @@ public sealed class GatewayPersistenceManagerTests : IDisposable
     }
 
     [Fact]
+    public async Task UninstallReportsAnUnreadableStartupShortcut()
+    {
+        GatewayPersistenceManager manager = CreateManager();
+        const string content = "user-owned data";
+        await File.WriteAllTextAsync(manager.FallbackPath, content);
+
+        GatewayPersistenceRemovalResult result = await manager.UninstallAsync(CancellationToken.None);
+
+        Assert.False(result.Succeeded);
+        Assert.False(result.Changed);
+        Assert.Contains(manager.FallbackPath, result.Detail, StringComparison.Ordinal);
+        Assert.Equal(content, await File.ReadAllTextAsync(manager.FallbackPath));
+    }
+
+    [Fact]
     public async Task UninstallingWithNoArtifactsIsIdempotent()
     {
         GatewayPersistenceRemovalResult result =
@@ -703,6 +718,30 @@ public sealed class GatewayPersistenceManagerTests : IDisposable
         Assert.Equal(GatewayPersistenceState.Ready, install.State);
         Assert.False(File.Exists(legacy));
         Assert.Equal(GatewayPersistenceState.Ready, after.State);
+    }
+
+    [Fact]
+    public async Task InstallAndStatusReportAnUnreadableLegacyStartupFile()
+    {
+        GatewayPersistenceManager manager = CreateManager();
+        string path = Path.ChangeExtension(manager.FallbackPath, ".wsf");
+        const string content = "user-owned data";
+        await File.WriteAllTextAsync(path, content);
+
+        using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            GatewayPersistenceInstallResult install = await manager.InstallAsync(CancellationToken.None);
+            GatewayPersistenceStatus status = await manager.GetStatusAsync(CancellationToken.None);
+
+            Assert.Equal(GatewayPersistenceState.ActionRequired, install.State);
+            Assert.Contains(path, install.Detail, StringComparison.Ordinal);
+            Assert.Equal(GatewayPersistenceState.ActionRequired, status.State);
+            Assert.Contains(path, status.Detail, StringComparison.Ordinal);
+        }
+
+        GatewayPersistenceStatus readable = await manager.GetStatusAsync(CancellationToken.None);
+        Assert.Equal(GatewayPersistenceState.Ready, readable.State);
+        Assert.Equal(content, await File.ReadAllTextAsync(path));
     }
 
     [Fact]
