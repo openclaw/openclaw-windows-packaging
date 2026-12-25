@@ -394,8 +394,6 @@ internal sealed class GatewayPersistenceManager
         return new GatewayGeneratedFileRemoval(changed, detail);
     }
 
-    // An unreadable file is treated as owned: install reports the same file
-    // as a failed cleanup, so status and install stay consistent.
     private List<string> FindOwnedLegacyFiles()
     {
         List<string> owned = [];
@@ -592,8 +590,6 @@ internal sealed class GatewayPersistenceManager
 
     private GatewayGeneratedFileRemoval RemoveStartupLink()
     {
-        // Only a shortcut this installation created is deleted. One that cannot
-        // be read is reported rather than guessed to be someone else's.
         try
         {
             if (_options.StartupLinks.Read(FallbackPath) is not { } link || !IsOwned(link))
