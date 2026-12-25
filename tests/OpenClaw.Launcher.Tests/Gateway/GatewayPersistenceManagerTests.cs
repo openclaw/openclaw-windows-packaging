@@ -293,8 +293,6 @@ public sealed class GatewayPersistenceManagerTests : IDisposable
         Assert.Contains("Startup-folder shortcut", status.Message, StringComparison.Ordinal);
     }
 
-    // Setup reports the degraded lane on the console; the bundle must still
-    // record why the preferred logon task was refused.
     [Fact]
     public async Task AFailedRegistrationIsLoggedWithTheSchedulersReason()
     {
