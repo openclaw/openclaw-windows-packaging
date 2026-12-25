@@ -19,7 +19,11 @@ public sealed class ProgramStartupTests : IDisposable
     [Fact]
     public void ProductionStartupIdentifiesItsProcessConsoleWriters()
     {
-        Assert.True(HostStartup.CreateProduction().UsesProcessConsoleWriters);
+        HostStartup startup = HostStartup.CreateProduction();
+
+        Assert.True(startup.UsesProcessConsoleWriters);
+        Assert.Same(Console.Out, startup.Output);
+        Assert.Same(Console.Error, startup.Error);
     }
 
     [Fact]
@@ -34,6 +38,7 @@ public sealed class ProgramStartupTests : IDisposable
             CreateStartup(logPath, output, error));
 
         Assert.Equal(0, exitCode);
+        Assert.Contains(ClawCtlBuildMetadata.PackageVersion, output.ToString(), StringComparison.Ordinal);
         Assert.True(File.Exists(logPath));
         string log = await File.ReadAllTextAsync(logPath);
         Assert.Contains("Host started", log, StringComparison.Ordinal);
