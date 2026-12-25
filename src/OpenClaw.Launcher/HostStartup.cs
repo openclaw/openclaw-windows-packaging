@@ -1,10 +1,5 @@
 namespace OpenClaw.Launcher;
 
-// The collaborators the host startup path needs, so that startup itself can be
-// exercised outside the production process. Main supplies the real ones; the
-// NativeAOT scenario driver and the xUnit suite supply fixture-owned storage
-// and dependencies that cannot reach the user's profile or start a real child
-// process.
 internal sealed class HostStartup
 {
     public required HostEntrypoint Entrypoint { get; init; }
