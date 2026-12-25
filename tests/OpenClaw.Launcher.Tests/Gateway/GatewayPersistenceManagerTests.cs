@@ -459,8 +459,6 @@ public sealed class GatewayPersistenceManagerTests : IDisposable
     [Fact]
     public async Task AMissingHelperBlocksInstallAndIsReportedForBothLanes()
     {
-        // A task or shortcut naming a missing alias would fail silently at
-        // every sign-in, which is the failure this guards against.
         GatewayPersistenceManager manager = CreateManager();
         _scheduler.Probe = GatewayTaskProbe.Present(DesiredSnapshot());
         File.Delete(HelperPath);

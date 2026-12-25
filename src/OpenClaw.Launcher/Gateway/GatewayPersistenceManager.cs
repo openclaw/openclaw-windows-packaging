@@ -133,8 +133,6 @@ internal sealed class GatewayPersistenceManager
     public async Task<GatewayPersistenceInstallResult> InstallAsync(
         CancellationToken cancellationToken)
     {
-        // A task or shortcut naming a missing helper fails at every sign-in
-        // with nothing to show for it, so nothing is registered or written.
         if (DescribeUnavailableHelper() is { } unavailable)
         {
             _log($"Logon recovery was not configured: {unavailable}");
