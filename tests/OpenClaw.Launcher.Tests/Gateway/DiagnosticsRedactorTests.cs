@@ -49,8 +49,6 @@ public sealed class DiagnosticsRedactorTests
         Assert.DoesNotContain("two", redacted, StringComparison.Ordinal);
     }
 
-    // Gateway launch logs are free-form output, not JSON, and a Control UI
-    // link carries its credential in the URL rather than in a member.
     [Theory]
     [InlineData("Control UI: http://127.0.0.1:18789/#token=ghu_verysecretvalue")]
     [InlineData("GET https://example.test/api?api_key=ghu_verysecretvalue&page=2")]
@@ -66,7 +64,6 @@ public sealed class DiagnosticsRedactorTests
         Assert.Contains(DiagnosticsRedactor.Placeholder, redacted, StringComparison.Ordinal);
     }
 
-    // A credential's length says nothing about its sensitivity: this is u:p.
     [Fact]
     public void AShortAuthorizationCredentialIsStillRedacted()
     {
