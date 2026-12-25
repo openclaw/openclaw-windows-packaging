@@ -358,8 +358,6 @@ public sealed class GatewayPersistenceManagerTests : IDisposable
     [Fact]
     public async Task AMissingStartupFolderIsReportedRatherThanCreated()
     {
-        // A folder created from inside the package would be redirected into
-        // its private AppData, where Explorer never looks at sign-in.
         _scheduler.RegisterResult = GatewayTaskOperation.Failure("Access is denied.");
         string missing = Path.Combine(_root, "missing-startup");
         GatewayPersistenceManager manager = CreateManager(startupFolder: missing);
@@ -370,6 +368,7 @@ public sealed class GatewayPersistenceManagerTests : IDisposable
         Assert.Contains(missing, result.Detail, StringComparison.Ordinal);
         Assert.Equal(GatewayPersistenceManager.RepairCommand, result.Remediation);
         Assert.False(Directory.Exists(missing));
+        Assert.Equal(0, _links.Writes);
     }
 
     [Fact]
