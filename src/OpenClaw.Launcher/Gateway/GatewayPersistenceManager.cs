@@ -507,9 +507,6 @@ internal sealed class GatewayPersistenceManager
 
     private GatewayPersistenceInstallResult InstallFallback(string? taskDetail)
     {
-        // Creating the folder from inside the package would land in the
-        // package's private copy of AppData, which Explorer never reads at
-        // sign-in. Only an existing Startup folder is written to.
         if (!Directory.Exists(_options.StartupFolderPath))
         {
             _log($"The Startup folder '{_options.StartupFolderPath}' does not exist, so no shortcut was written.");
